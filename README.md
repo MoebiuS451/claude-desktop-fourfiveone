@@ -1,0 +1,59 @@
+# fourfiveone
+
+*A fire along the bottom of the Claude desktop app, after Fahrenheit 451.* A Claude Code mod.
+
+[Français](README.fr.md)
+
+![Four views: the dark midnight thread over the fire; the light vellum thread over a page scorched along its lower edge; salamander flames at towering height past the 451 °F threshold; the cold cache, the fire banked down to embers](docs/preview.png?v=2026-12-01)
+
+![The default fire in motion](docs/preview-animated.gif?v=2026-12-01)
+
+## What it does
+
+- **A simulated fire, not a loop.** Every frame the GPU advances a small fluid: velocity, pressure and heat, with buoyancy, curl-noise turbulence and vorticity confinement, sixteen Jacobi iterations of the pressure and a projection that keeps the flow divergence-free. The flame tongues themselves are domain-warped noise rising through that flow: the simulation brings the gusts, the flare-ups and the pointer's wind, the noise the fine licks of flame.
+- **Light that reads as fire.** Black-body color in high dynamic range with a filmic tone map: white-hot roots, orange bodies, red tips. Two layers (a slower, softer one behind), a bloom computed from the flames themselves, rising embers drawn as short streaks, smoke carried on the same flow, heat haze above the flames.
+- **The app's mode, followed.** Dark mode is a blue-black night. Light mode is a page, its lower edge charred and toasted, the same flames burning along it. No negative: the flame colors stay the same in both modes.
+- **Three palettes per mode** for the conversation above the fire, with a glass of adjustable transparency.
+- **The context gauge, in degrees Fahrenheit.** 451 °F is the thread's relaunch threshold. A heat halo behind the fire runs from dull red to white heat; a burn front creeps along the bottom edge; a small reading at the bottom right gives the temperature. Past 451 the halo breathes and the whole edge burns.
+- **Cold cache.** After an hour without a request (the prompt cache's lifetime) the fire banks down to embers and smoke; the next request rekindles it.
+- **The pointer.** Moving it stirs the air and bends the flames; a click drops a page into the fire, which flares up.
+
+## Install
+
+```
+/plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+/plugin install fourfiveone@fourfiveone
+```
+
+Restart the app (a thread keeps the version it started with). Use one background mod at a time.
+
+## Settings
+
+| Setting | Values (default in bold) | What it does |
+| :-- | :-- | :-- |
+| Dark palette | **midnight**, kerosene, salamander | The conversation in dark mode. midnight: cool ivory text, ember-orange accent. kerosene: graphite-blue, brass accent. salamander: navy-black, vermilion accent. |
+| Light palette | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
+| Light or dark | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
+| Flame colors | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
+| Intensity | **normal**, muted | muted: softer, dimmer, slower flames. |
+| Flame height | low, **medium**, high, towering | How high the flames reach; towering is half the window. |
+| Pace | slow, **normal**, fast | How fast the fire moves. |
+| Glow | soft, **normal**, strong | The bloom round the flames. |
+| Brightness | dim, **normal**, bright | Overall brightness of the fire. |
+| Glass | transparent, **clear**, normal, frosted | How much the glass dims the scene behind the conversation. |
+| Context gauge | **on** | Halo, burn front and °F reading (Opus ~250K, Sonnet ~200K, Haiku 70% of the window = 451 °F). |
+| Embers | **on** | Rising sparks. |
+| Heat haze | **on** | The air above the flames trembles. |
+| Pointer effects | **on** | Wind from the pointer, a page dropped in on click. |
+
+## How it works
+
+`hooks/fire-shader.ts` is written in the app's shader language and checked by `claude plugin validate`: a float texture of 224 × 112 cells runs 18 times a frame (advection and forces, 16 pressure iterations, projection), a second one carries the smoke, a quarter-resolution mipmapped buffer gives the bloom, and the picture composes it all. Weak GPUs show a still vector picture instead (`hooks/scene.ts`), as does Reduce Motion. The shader learns the app's light or dark mode by reading a corner of that picture, whose ground follows the mode.
+
+`hooks/register.tsx` builds the theme with `makeColors`, measures the context against the relaunch threshold, and keeps the time of the last request per session in the mod's store to show the cold cache. It reads the modification time of the session transcript (never its content), and makes no network call, runs no process, writes no file.
+
+`tools/fire-preview.html` is a WebGL2 copy of the shader for renders outside the app (`fire-shoot.ps1`, `compose.py`, `gif-frames.ps1`).
+
+## Credits and licence
+
+MIT, see [LICENSE](LICENSE). No image, text or font from the novel or its adaptations is used; the title is a number.

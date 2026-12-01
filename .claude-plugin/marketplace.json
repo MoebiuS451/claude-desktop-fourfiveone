@@ -1,0 +1,6 @@
+{
+  "name": "fourfiveone",
+  "description": "Marketplace for the fourfiveone plugin: a fluid-simulated fire along the bottom of the Claude desktop app, after Fahrenheit 451.",
+  "owner": { "name": "MoebiuS451" },
+  "plugins": [{ "name": "fourfiveone", "source": "./", "author": { "name": "Olivier BERTHIER Msc" }, "homepage": "https://github.com/MoebiuS451/claude-desktop-fourfiveone", "category": "appearance" }]
+}

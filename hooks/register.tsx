@@ -1,0 +1,393 @@
+import type { Register, ThemeSetArgs } from 'claude-code'
+
+import { makeColors } from './make-colors.js'
+import { FIRE_STILL } from './scene'
+
+// The fire owns the color, at the bottom of the window. The conversation stays
+// quiet above it: night palettes over a blue-black ground, paper palettes over a
+// page, each spending its hue on actions only. Headings are set in serif: books.
+type Hex = `#${string}`
+
+type Half = {
+  label: string
+  accent: Hex
+  danger: Hex
+  success: Hex
+  warning: Hex
+  pro: Hex
+  surfaces: [Hex, Hex, Hex, Hex]
+  text: [Hex, Hex, Hex]
+  glass: Hex
+  user: { bg: Hex; border: Hex }
+  assistant: Hex
+  tool: Hex
+}
+
+// Night: blue-black grounds, warm accents taken from the fire.
+const NIGHT: Record<string, Half> = {
+  // Midnight: cool ivory text, an ember-orange accent
+  midnight: {
+    label: 'Midnight',
+    accent: '#f0874a',
+    danger: '#ff6b6b',
+    success: '#7fd49a',
+    warning: '#ffc969',
+    pro: '#b9a2ff',
+    surfaces: ['#05070c', '#0a0e16', '#10151f', '#161c28'],
+    text: ['#ece7df', '#b3b0aa', '#8c8b8d'],
+    glass: '#05070c',
+    user: { bg: '#18120f', border: '#7a3e1c' },
+    assistant: '#070a11',
+    tool: '#0c111a',
+  },
+  // Kerosene: graphite-blue, white text, a brass accent
+  kerosene: {
+    label: 'Kerosene',
+    accent: '#e3b25c',
+    danger: '#ff6363',
+    success: '#78d29b',
+    warning: '#ffd27a',
+    pro: '#ad9cff',
+    surfaces: ['#06080b', '#0c1015', '#12171e', '#191f27'],
+    text: ['#eef0f2', '#a9afb8', '#868d97'],
+    glass: '#06080b',
+    user: { bg: '#16140f', border: '#5f4b22' },
+    assistant: '#080a0e',
+    tool: '#0e1217',
+  },
+  // Salamander: deep navy-black, a vermilion accent
+  salamander: {
+    label: 'Salamander',
+    accent: '#ff6a4a',
+    danger: '#ff5c7a',
+    success: '#6fd6a8',
+    warning: '#ffbe5c',
+    pro: '#b19bff',
+    surfaces: ['#04060d', '#090d19', '#0f1424', '#161c30'],
+    text: ['#ebe8f0', '#aeb0c2', '#8a8da3'],
+    glass: '#04060d',
+    user: { bg: '#1c0f10', border: '#83301f' },
+    assistant: '#060914',
+    tool: '#0b1020',
+  },
+}
+
+// Paper: pages before the fire. In light mode surface-2 and surface-3 must match.
+const PAPER: Record<string, Half> = {
+  // Vellum: warm cream, sepia ink, a burnt-sienna accent
+  vellum: {
+    label: 'Vellum',
+    accent: '#a8461b',
+    danger: '#b3261e',
+    success: '#2f7a46',
+    warning: '#8f5c00',
+    pro: '#6b4bc4',
+    surfaces: ['#ede4d3', '#f5eee2', '#fbf7ef', '#fbf7ef'],
+    text: ['#2b2016', '#5a4a3b', '#6f6052'],
+    glass: '#f8f2e8',
+    user: { bg: '#f1e2cc', border: '#c98d5d' },
+    assistant: '#fcf9f3',
+    tool: '#f3eadc',
+  },
+  // Newsprint: grey paper, black ink, an oxblood accent
+  newsprint: {
+    label: 'Newsprint',
+    accent: '#962a24',
+    danger: '#cc2f28',
+    success: '#2e7343',
+    warning: '#8a5a00',
+    pro: '#5d47b8',
+    surfaces: ['#e8e7e2', '#f1f0ec', '#f9f8f5', '#f9f8f5'],
+    text: ['#1b1b1d', '#4a4a4f', '#636369'],
+    glass: '#f4f3ef',
+    user: { bg: '#e9e5dc', border: '#a99f8c' },
+    assistant: '#fbfaf7',
+    tool: '#efeee9',
+  },
+  // Foolscap: pale yellow paper, navy ink, a fountain-pen blue accent
+  foolscap: {
+    label: 'Foolscap',
+    accent: '#2a56a6',
+    danger: '#b3261e',
+    success: '#2d7a48',
+    warning: '#8a5a00',
+    pro: '#7048c0',
+    surfaces: ['#efe8cf', '#f6f0dc', '#fcf8ea', '#fcf8ea'],
+    text: ['#1c2232', '#48506a', '#606780'],
+    glass: '#faf5e4',
+    user: { bg: '#e9e8db', border: '#8fa0c8' },
+    assistant: '#fdfaef',
+    tool: '#f2ecd6',
+  },
+}
+
+type Mode = 'auto' | 'dark' | 'light'
+
+const HEADING = { fontFamily: ['serif'], fontWeight: 'semibold' } as const
+
+function roles(h: Half) {
+  return { accent: h.accent, danger: h.danger, success: h.success, warning: h.warning, pro: h.pro }
+}
+
+function themeOf(n: Half, l: Half, veil: number, mode: Mode): { base: ThemeSetArgs; look: ThemeSetArgs; problems: string[] } {
+  const { theme, problems } = makeColors({
+    label: `Fourfiveone · ${n.label} / ${l.label}`,
+    ...(mode === 'auto' ? {} : { only: mode }),
+    dark: {
+      roles: roles(n),
+      gray: {
+        anchors: {
+          'surface-0': n.surfaces[0],
+          'surface-1': n.surfaces[1],
+          'surface-2': n.surfaces[2],
+          'surface-3': n.surfaces[3],
+          'text-primary': n.text[0],
+          'text-secondary': n.text[1],
+          'text-muted': n.text[2],
+        },
+      },
+    },
+    light: {
+      roles: roles(l),
+      gray: {
+        anchors: {
+          'surface-0': l.surfaces[0],
+          'surface-1': l.surfaces[1],
+          'surface-2': l.surfaces[2],
+          'surface-3': l.surfaces[2],
+          'text-primary': l.text[0],
+          'text-secondary': l.text[1],
+          'text-muted': l.text[2],
+        },
+      },
+    },
+  })
+  if (mode === 'auto') {
+    // Message colors that differ by mode, added after makeColors (it does not take them)
+    const t = theme as unknown as { inputs: { light?: Record<string, string>; dark?: Record<string, string> } }
+    const colors = {
+      ...theme,
+      inputs: {
+        ...t.inputs,
+        light: { ...t.inputs.light, 'bg-user-message': l.user.bg, 'bg-assistant-message': l.assistant },
+        dark: { ...t.inputs.dark, 'bg-user-message': n.user.bg, 'bg-assistant-message': n.assistant },
+      },
+    } as unknown as ThemeSetArgs['colors']
+    // The glass follows the app's mode untinted (a tint is one raw color)
+    const base: ThemeSetArgs = { colors, backdrop: { scene: 'fourfiveone', glass: { blur: 8, opacity: veil } } }
+    const look: ThemeSetArgs = {
+      ...base,
+      style: {
+        Heading: HEADING,
+        UserMessage: { backgroundColor: 'bg-user-message', radius: 8, padding: 12 },
+        AssistantMessage: { backgroundColor: 'bg-assistant-message', radius: 8, padding: 12 },
+        ToolUse: { backgroundColor: 'surface-1', radius: 6, paddingX: 8 },
+      },
+    }
+    return { base, look, problems }
+  }
+  const h = mode === 'dark' ? n : l
+  const base: ThemeSetArgs = {
+    colors: theme,
+    overrideColorScheme: mode,
+    backdrop: { scene: 'fourfiveone', glass: { blur: 8, tint: h.glass, opacity: veil } },
+  }
+  const look: ThemeSetArgs = {
+    ...base,
+    style: {
+      Heading: { ...HEADING, color: h.text[0] },
+      UserMessage: { backgroundColor: h.user.bg, borderColor: h.user.border, borderWidth: 1, radius: 8, padding: 12 },
+      AssistantMessage: { backgroundColor: h.assistant, radius: 8, padding: 12 },
+      ToolUse: { color: h.text[1], backgroundColor: h.tool, radius: 6, paddingX: 8 },
+    },
+  }
+  return { base, look, problems }
+}
+
+const FLAMES: Record<string, number> = { pyre: 0, salamander: 1, phoenix: 2, gas: 3, chemical: 4 }
+const INTENSITY: Record<string, number> = { normal: 0, muted: 1 }
+const HEIGHT: Record<string, number> = { low: 0.55, medium: 0.85, high: 1.15, towering: 1.5 }
+const PACE: Record<string, number> = { slow: 0.7, normal: 1, fast: 1.3 }
+const GLOW: Record<string, number> = { soft: 0.6, normal: 1, strong: 1.4 }
+const BRIGHTNESS: Record<string, number> = { dim: 0.65, normal: 0.9, bright: 1.2 }
+const VEIL: Record<string, number> = { transparent: 0.3, clear: 0.45, normal: 0.62, frosted: 0.78 }
+
+// The thread's relaunch threshold (roll-thread doctrine), not the whole window:
+// Opus ~250K, Sonnet ~200K, Haiku 70%; any other model 75% of the window.
+function relaunchAt(model: string, window: number): number {
+  const m = model.toLowerCase()
+  const at = m.includes('opus') ? 250_000 : m.includes('sonnet') ? 200_000 : m.includes('haiku') ? window * 0.7 : window * 0.75
+  return Math.max(Math.min(at, window), 1)
+}
+
+export const register: Register = (on, options) => {
+  const pick = (table: Record<string, number>, key: unknown, fallback: number) =>
+    typeof key === 'string' ? (table[key] ?? fallback) : fallback
+
+  const gaugeOn = options.gauge !== false
+
+  // Context against the relaunch threshold: 0 to 1 (451 °F), then up to 1.2 past
+  // it. No figure before the first reply or right after a compaction: 0.
+  let fill = 0
+  const measure = async (model: () => Promise<string>, ctx: { tokens?: number; window: number }): Promise<boolean> => {
+    const next = ctx.tokens === undefined ? 0 : Math.min(ctx.tokens / relaunchAt(await model(), ctx.window), 1.2)
+    const moved = Math.abs(next - fill) > 0.002
+    fill = next
+    return moved
+  }
+  if (gaugeOn) {
+    on('session.measure', async ($, e, next) => {
+      if (e.changed.includes('context') && (await measure(() => $.session.model(), e.context))) {
+        $.ui.invalidate('ui.render')
+      }
+      return next(e)
+    })
+  }
+
+  const night = (typeof options.night === 'string' && NIGHT[options.night]) || NIGHT.midnight
+  const paper = (typeof options.paper === 'string' && PAPER[options.paper]) || PAPER.vellum
+  const mode: Mode = options.mode === 'dark' || options.mode === 'light' ? options.mode : 'auto'
+  const { base, look, problems } = themeOf(night as Half, paper as Half, pick(VEIL, options.veil, 0.45), mode)
+
+  const tuning = {
+    // Flame palette and intensity share one value: palette + 5 x muted
+    flame: pick(FLAMES, options.flames, 0) + 5 * pick(INTENSITY, options.intensity, 0),
+    height: pick(HEIGHT, options.height, 0.85),
+    speed: pick(PACE, options.pace, 1),
+    exposure: pick(BRIGHTNESS, options.brightness, 0.9),
+    glow: pick(GLOW, options.glow, 1),
+    // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
+    // haze; +16 light and +64 dark when the mode is forced; +8 cold cache is
+    // added when drawing.
+    flags:
+      (options.embers === false ? 0 : 1) +
+      (options.pointer === false ? 0 : 2) +
+      (gaugeOn ? 4 : 0) +
+      (options.haze === false ? 0 : 32) +
+      (mode === 'light' ? 16 : 0) +
+      (mode === 'dark' ? 64 : 0),
+  }
+
+  // Cold cache: no main-thread request for the cache's lifetime (1 h). The fire
+  // then banks down to embers and smoke. The last request's time is kept per
+  // session in $.store, so a thread reopened after a long pause shows cold at once.
+  const CACHE_TTL = 3_600_000
+  const KEEP = 3 * 86_400_000
+  let lastAt: number | undefined
+  let cold = 0
+  const flip = (next: number): boolean => {
+    const moved = next !== cold
+    cold = next
+    return moved
+  }
+
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) {
+      lastAt = await $.clock.now()
+      if (flip(0)) {
+        $.ui.invalidate('ui.render')
+      }
+      try {
+        await $.store.set(`last:${await $.session.id()}`, lastAt)
+      } catch (error) {
+        $.ui.log(String(error), { to: 'debug' })
+      }
+    }
+    return yield* next(e)
+  })
+
+  // A resumed or forked thread: the app says how long since its last reply.
+  on('classic.SessionStart', async ($, e, next) => {
+    const r = await next(e)
+    try {
+      if ((e.source === 'resume' || e.source === 'fork') && typeof e.seconds_since_last_response === 'number') {
+        const now = await $.clock.now()
+        lastAt = now - e.seconds_since_last_response * 1000
+        if (flip(now - lastAt > CACHE_TTL ? 1 : 0)) {
+          $.ui.invalidate('ui.render')
+        }
+      }
+    } catch (error) {
+      $.ui.log(String(error), { to: 'debug' })
+    }
+    return r
+  }).catch(($, e, next) => next(e))
+
+  on('session.start', async ($, e, next) => {
+    if (gaugeOn) {
+      try {
+        await measure(() => $.session.model(), (await $.session.usage()).context)
+      } catch (error) {
+        $.ui.log(String(error))
+      }
+    }
+    try {
+      const now = await $.clock.now()
+      const stored = await $.store.get(`last:${await $.session.id()}`)
+      if (lastAt === undefined && typeof stored === 'number') {
+        lastAt = stored
+      }
+      // A thread the mod never saw a request in and that the app did not announce
+      // as resumed: its transcript's last write is its last activity. Only the
+      // file's time is read, never its content.
+      if (lastAt === undefined) {
+        try {
+          const { transcriptPath } = await $.session.info()
+          if (typeof transcriptPath === 'string' && transcriptPath !== '') {
+            lastAt = (await $.fs.stat(transcriptPath)).mtimeMs
+          }
+        } catch (error) {
+          $.ui.log(String(error), { to: 'debug' })
+        }
+      }
+      // Housekeeping: forget sessions with no request for three days.
+      for (const key of await $.store.keys()) {
+        const at = key.startsWith('last:') ? await $.store.get(key) : undefined
+        if (typeof at === 'number' && now - at > KEEP) {
+          await $.store.delete(key)
+        }
+      }
+      const check = async () => {
+        if (lastAt !== undefined && flip((await $.clock.now()) - lastAt > CACHE_TTL ? 1 : 0)) {
+          $.ui.invalidate('ui.render')
+        }
+      }
+      await check()
+      $.clock.every(30_000, () => void check())
+    } catch (error) {
+      $.ui.log(String(error))
+    }
+
+    const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
+    if (unpainted !== undefined) {
+      $.ui.toast(unpainted)
+    }
+
+    let set
+    try {
+      set = await $.theme.set(look)
+    } catch (error) {
+      // A build without `style`, or a refused value: the theme without message styling.
+      $.ui.log(String(error))
+      set = await $.theme.set(base)
+    }
+    if (!set.isDrawn) {
+      $.ui.status(set.reason)
+    }
+    return next(e)
+  })
+
+  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+    if (e.surface !== 'desktop' && e.surface !== 'mobile') {
+      return next(e)
+    }
+    const { Shader, Svg } = $.ui.resolve(e)
+    // The shader draws the whole scene; the still picture shows alone under Reduce
+    // Motion, on an app without shaders, or when the shader is refused.
+    return (
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill, flags: tuning.flags + cold * 8 }}>
+        <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
+      </Shader>
+    )
+  })
+}
