@@ -38,6 +38,7 @@ uniform float time, dt, turn, first;
 uniform float flags, fill, flame, height, speed, exposure, glow, tech, kilo;
 uniform vec4 ptr; // x, y (0..1, y up), last x, last y
 uniform vec4 pinfo; // age, down, live, 0
+uniform vec4 press; // the last press: x, y (0..1, y up), age, 1 while its page lives
 uniform sampler2D flowT, sootT, bloomT, partT, partHDR, combT;
 const float PW = 128.0, PH = 64.0;
 out vec4 outColor;
@@ -165,12 +166,17 @@ void main(){
     if (pinfo.z > 0.5 && flag(2.0) > 0.5){
       vec2 pc = vec2(ptr.x*NX, ptr.y/SIMH*NY);
       vec2 pv = vec2(ptr.x - ptr.z, (ptr.y - ptr.w)/SIMH)*vec2(NX, NY);
-      vec2 dd = c - pc; float fall = exp(-dot(dd,dd)/240.0);
-      vel += clamp(pv, vec2(-6), vec2(6))*(fall*9.0);
-      float press = pinfo.y > 0.5 && pinfo.x < 0.35 ? 1.0 : 0.0;
-      vec2 db = c - vec2(pc.x, 7.0);
-      float burst = exp(-(db.x*db.x)/30.0 - (db.y*db.y)/18.0)*press;
-      heat += burst*0.5; vel += vec2(0,1)*(burst*40.0);
+      vec2 dd = c - pc; float fall = exp(-dot(dd,dd)/700.0);
+      vel += clamp(pv, vec2(-10), vec2(10))*(fall*16.0);
+      float fan = fall*min(length(pv), 6.0)/6.0*smoothstep(NY*0.55, NY*0.1, c.y);
+      heat += fan*0.35;
+    }
+    if (press.w > 0.5 && flag(2.0) > 0.5){
+      float gust = press.z < 0.3 ? 1.0 : 0.0;
+      float landed = press.z > 0.45 && press.z < 1.0 ? 1.0 - smoothstep(0.45, 1.0, press.z) : 0.0;
+      vec2 db = c - vec2(press.x*NX, 7.0);
+      float spot = exp(-(db.x*db.x)/140.0 - (db.y*db.y)/40.0);
+      heat += spot*(gust*0.4 + landed*1.6); vel += vec2(0,1)*(spot*(gust*40.0 + landed*100.0));
     }
     heat = mix(heat, (L.w + R.w + D.w + Up.w)*0.25, 0.22);
     float bed = smoothstep(4.0, 0.0, c.y);
@@ -227,6 +233,24 @@ float segs(vec2 p, float d){
   float dist[7] = float[7](length(vec2(hx, p.y-2.0)), length(vec2(p.x-1.0, vU)), length(vec2(p.x-1.0, vD)), length(vec2(hx, p.y)), length(vec2(p.x, vD)), length(vec2(p.x, vU)), length(vec2(hx, p.y-1.0)));
   for (int k = 0; k < 7; k++){ float on = float((bits >> k) & 1); m = max(m, on*smoothstep(w, w*0.55, dist[k])); }
   return m;
+}
+// The dropped page (hooks/fire-shader.ts pages()): paper left, burn rim, char, fold
+vec4 pageAt(vec2 uv, float aspect){
+  float t = press.z;
+  float on = press.w*(t < 1.3 ? 1.0 : 0.0)*flag(2.0);
+  float drop = smoothstep(0.0, 0.5, t);
+  float yc = mix(press.y, 0.06, drop*drop), xc = press.x + 0.015*sin(t*7.0);
+  float a = 0.45*sin(t*6.0 + press.x*20.0)*(1.0 - drop) + 0.2;
+  vec2 d = vec2((uv.x - xc)*aspect, uv.y - yc);
+  vec2 q = vec2(d.x*cos(a) - d.y*sin(a), d.x*sin(a) + d.y*cos(a));
+  float b = clamp((t - 0.35)/0.85, 0.0, 1.0);
+  float hw = 0.042*(1.0 - 0.3*b), hh = 0.056*(1.0 - 0.15*b);
+  float inside = smoothstep(0.0015, -0.0015, max(abs(q.x) - hw, abs(q.y) - hh))*on;
+  float up = (q.y/hh)*0.5 + 0.5 + 0.25*(noise2(q.x*80.0 + t, q.y*80.0) - 0.5);
+  float line = b*1.3 - 0.05;
+  float left = smoothstep(line - 0.015, line + 0.015, up);
+  float lit = b > 0.0 ? 1.0 : 0.0;
+  return vec4(inside*left, inside*exp(-pow((up - line)/0.045, 2.0))*lit, inside*left*smoothstep(line + 0.2, line, up)*lit, inside*(0.5 + 0.5*sin(q.x*70.0)));
 }
 float reading(vec2 pt, float x0, float y0, float u, float value){
   vec2 p = vec2((pt.x - x0)/u, (pt.y - y0)/u);
@@ -327,6 +351,9 @@ void main(){
   float lum = dot(tm, vec3(0.2126,0.7152,0.0722));
   float cover = clamp(lum*2.4, 0.0, 0.97)*light;
   col = col*(1.0 - cover) + tm;
+  vec4 pg = pageAt(uv, aspect);
+  vec3 leaf = mix(vec3(0.93, 0.9, 0.82), vec3(0.16, 0.09, 0.05), pg.z)*(0.86 + 0.14*pg.w);
+  col = mix(col, leaf, pg.x*0.97) + vec3(1.0, 0.52, 0.16)*(pg.y*1.1);
   col = mix(col, vec3(0.08,0.05,0.03), charBand*0.85);
   float deg = min(floor(kilo + 0.5), 999.0); // context in thousands of tokens, read as °F
   float u = 6.0;
@@ -499,7 +526,7 @@ function set(pr, s) {
   const u = (n) => gl.getUniformLocation(pr, n)
   gl.uniform2f(u('size'), W, H); gl.uniform1f(u('time'), s.time); gl.uniform1f(u('dt'), s.dt); gl.uniform1f(u('first'), s.first)
   for (const k in U) gl.uniform1f(u(k), U[k])
-  gl.uniform4fv(u('ptr'), s.ptr); gl.uniform4fv(u('pinfo'), s.pinfo)
+  gl.uniform4fv(u('ptr'), s.ptr); gl.uniform4fv(u('pinfo'), s.pinfo); gl.uniform4fv(u('press'), s.press || [0, 0, 0, 0])
   gl.uniform1i(u('flowT'), 0); gl.uniform1i(u('sootT'), 1); gl.uniform1i(u('bloomT'), 2); gl.uniform1i(u('partT'), 3); gl.uniform1i(u('partHDR'), 4); gl.uniform1i(u('combT'), 5)
   return u
 }
@@ -551,12 +578,12 @@ function step(s, drawPicture) {
   set(P.fire, s); bind(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 function state(frame, t, dt) {
-  let ptr = [0, 0, 0, 0], pinfo = [0, 0, 0, 0]
+  let ptr = [0, 0, 0, 0], pinfo = [0, 0, 0, 0], press = [0, 0, 0, 0]
   if (clickQ) {
     const age = (frame - clickQ[2]) * dt
-    if (age >= 0 && age < 1.5) { const x = clickQ[0] / W, y = 1 - clickQ[1] / H; ptr = [x, y, x, y]; pinfo = [age, 1, 1, 0] }
+    if (age >= 0 && age < 1.5) { const x = clickQ[0] / W, y = 1 - clickQ[1] / H; ptr = [x, y, x, y]; pinfo = [age, 1, 1, 0]; press = [x, y, age, 1] }
   }
-  return { time: t, dt, first: frame === 0 ? 1 : 0, ptr, pinfo }
+  return { time: t, dt, first: frame === 0 ? 1 : 0, ptr, pinfo, press }
 }
 const t0 = num('t0', 0), warm = num('warm', 240), dt = 1 / 30
 if (Q.has('live')) {

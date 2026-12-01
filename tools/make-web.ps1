@@ -21,10 +21,10 @@ const applyMode = () => {
 }
 applyMode(); mq.addEventListener('change', applyMode)
 let tt = num('t0', 0), f = 0, last = performance.now()
-let cur = null, prev = null, inside = 0, pressAt = -9
+let cur = null, prev = null, inside = 0, pressAt = -9, pressXY = [0.5, 0.3]
 const at = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight]
 addEventListener('pointermove', e => { cur = at(e); inside = 1 })
-addEventListener('pointerdown', e => { cur = at(e); inside = 1; pressAt = tt })
+addEventListener('pointerdown', e => { cur = at(e); inside = 1; pressAt = tt; pressXY = cur })
 document.documentElement.addEventListener('pointerleave', () => { inside = 0 })
 let resizing; addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => location.reload(), 400) })
 // warm the fire up before the first picture
@@ -35,7 +35,7 @@ const frame = (now) => {
     tt += dt
     const c = cur || [0.5, 0.3], p = prev || c
     const age = tt - pressAt
-    step({ time: tt, dt, first: 0, ptr: [c[0], c[1], p[0], p[1]], pinfo: [age, age < 1.5 ? 1 : 0, inside, 0] }, true)
+    step({ time: tt, dt, first: 0, ptr: [c[0], c[1], p[0], p[1]], pinfo: [age, age < 1.5 ? 1 : 0, inside, 0], press: [pressXY[0], pressXY[1], age, age < 1.5 ? 1 : 0] }, true)
     prev = c; f++
   }
   requestAnimationFrame(frame)

@@ -1,6 +1,6 @@
 {
   "name": "desktop-fourfiveone",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Desktop FourFiveOne: fire along the bottom of the Claude desktop app, after Fahrenheit 451: a fluid simulated on the GPU every frame (buoyancy, turbulence, pressure solve), black-body flames in high dynamic range, rising embers, smoke and heat haze, over a blue-black night or a page scorched along its edge. The context gauge is a heat halo, a burn front and a reading of the context in thousands of tokens shown as degrees Fahrenheit (231K reads 231 °F). Released 2026-12-01.",
   "author": { "name": "Olivier BERTHIER Msc" },
   "homepage": "https://github.com/MoebiuS451/claude-desktop-fourfiveone",
@@ -21,6 +21,6 @@
     "gauge": { "type": "boolean", "title": "Context gauge", "description": "The context against the thread's relaunch threshold (Opus ~250K, Sonnet ~200K, Haiku 70%), three ways: a heat halo behind the fire, from dull red to white heat; a burn front creeping along the bottom edge; and a reading at the bottom right of the context itself, in thousands of tokens shown as degrees Fahrenheit (231K reads 231 °F). Past it the halo breathes and the whole edge burns.", "default": true },
     "embers": { "type": "boolean", "title": "Embers", "description": "Sparks rising from the fire.", "default": true },
     "haze": { "type": "boolean", "title": "Heat haze", "description": "The air above the flames trembles.", "default": true },
-    "pointer": { "type": "boolean", "title": "Pointer effects", "description": "Moving the pointer stirs the air and bends the flames; a click drops a page into the fire, which flares up.", "default": true }
+    "pointer": { "type": "boolean", "title": "Pointer effects", "description": "Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands.", "default": true }
   }
 }

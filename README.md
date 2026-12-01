@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
 [![Claude Code mod](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-0.1.8-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.1.9-blue.svg)](.claude-plugin/plugin.json)
 [![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#install)
 [![Light + dark](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#light-and-dark)
 
@@ -25,7 +25,7 @@ English | [Français](README.fr.md)
 - **Three palettes per mode** for the conversation above the fire, with a glass of adjustable transparency.
 - **The context gauge, in degrees Fahrenheit.** The reading at the bottom right is the thread's context in thousands of tokens: 231K of context reads **231 °F**. A heat halo behind the fire runs from dull red to white heat and a burn front creeps along the bottom edge as the context nears the thread's relaunch threshold (Opus ~250K, Sonnet ~200K, Haiku 70% of the window); past it the halo breathes and the whole edge burns.
 - **Cold cache.** After an hour without a request (the prompt cache's lifetime) the fire banks down to embers and smoke; the next request rekindles it.
-- **The pointer.** Moving it stirs the air and bends the flames; a click drops a page into the fire, which flares up.
+- **The pointer.** Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands. The page and the gust also play in the [web version](web-version/index.html).
 
 ## The conversation over the fire
 
@@ -139,7 +139,7 @@ Two ways to change them:
 | Context gauge (`gauge`) | **on**, off | Halo, burn front and the reading in °F (thousands of tokens). |
 | Embers (`embers`) | **on**, off | Rising sparks. |
 | Heat haze (`haze`) | **on**, off | The air above the flames trembles. |
-| Pointer effects (`pointer`) | **on**, off | Wind from the pointer, a page dropped in on click. |
+| Pointer effects (`pointer`) | **on**, off | The pointer blows on the fire; a click drops a page that burns. |
 
 ### Light and dark
 

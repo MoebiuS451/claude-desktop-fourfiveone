@@ -11,7 +11,7 @@
 // halo behind the fire, a burn front along the bottom edge and a reading in
 // degrees Fahrenheit, 451 being the thread's relaunch threshold.
 import {
-  normalize, abs, buffer, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
+  normalize, abs, buffer, cos, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
   shader, shapes, sin, size, smoothstep, sqrt, step, table, time, turn, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
@@ -171,19 +171,25 @@ const flow: Buffer = buffer({ size: [NX, NY], float: 32, filter: 'nearest', repe
     const dnx = noise3(nx + e, ny, nz) - noise3(nx - e, ny, nz)
     const dny = noise3(nx, ny + e, nz) - noise3(nx, ny - e, nz)
     vel = vec2(vel + vec2(dny, -dnx) * (170 * h * min(heat * 2, 1)))
-    // the pointer: its wind drags the air; a press drops a page into the fire
+    // the pointer: its wind drags the air and fans the flames it crosses; a press
+    // drops a page, which falls into the fire (a gust), lands and flares up
     for (const ptr of pointers) {
       const live = (1 - clamp(ptr.gone, 0, 1)) * flag(2)
       const pc = vec2(ptr.where.x * NX, (ptr.where.y / SIMH) * NY)
       const pv = vec2(vec2(ptr.where.x - ptr.where.z, (ptr.where.y - ptr.where.w) / SIMH) * vec2(NX, NY))
       const dd = vec2(c - pc)
-      const fall = exp(-dot(dd, dd) / 240)
-      vel = vec2(vel + clamp(pv, vec2(-6, -6), vec2(6, 6)) * (fall * live * 9))
-      const press = ptr.down > 0.5 && ptr.age < 0.35 ? 1 : 0
+      const fall = exp(-dot(dd, dd) / 700)
+      vel = vec2(vel + clamp(pv, vec2(-10, -10), vec2(10, 10)) * (fall * live * 16))
+      // fanning: fresh air feeds the flames along the stroke, in the lower half
+      const fan = fall * min(length(pv), 6) / 6 * smoothstep(NY * 0.55, NY * 0.1, c.y)
+      heat = heat + fan * live * 0.35
+      const pressed = ptr.down > 0.5 ? 1 : 0
+      const gust = ptr.age < 0.3 ? 1 : 0
+      const landed = ptr.age > 0.45 && ptr.age < 1.0 ? 1 - smoothstep(0.45, 1.0, ptr.age) : 0
       const db = vec2(c - vec2(pc.x, 7))
-      const burst = exp(-(db.x * db.x) / 30 - (db.y * db.y) / 18) * press * live
-      heat = heat + burst * 0.5
-      vel = vec2(vel + vec2(0, 1) * (burst * 40))
+      const spot = exp(-(db.x * db.x) / 140 - (db.y * db.y) / 40) * pressed * flag(2)
+      heat = heat + spot * (gust * 0.4 + landed * 1.6)
+      vel = vec2(vel + vec2(0, 1) * (spot * (gust * 40 + landed * 100)))
     }
     // the fuel bed: the bottom rows burn
     heat = mix(heat, (L.w + R.w + D.w + U.w) * 0.25, 0.22)
@@ -402,6 +408,39 @@ function reading(pt: V2, x0: number, y0: number, u: number, value: number): numb
   return m
 }
 
+// The pages dropped by a press: each falls from where it was pressed, swaying, onto
+// the fire in half a second, then burns from its lower edge up. Returns the paper
+// left (x), the glowing burn rim (y), the char above it (z) and a fold shade (w).
+function pages(uv: V2, aspect: number): V4 {
+  let body = 0
+  let rim = 0
+  let char = 0
+  let fold = 0
+  for (const ptr of pointers) {
+    const t = ptr.age
+    const on = (ptr.down > 0.5 ? 1 : 0) * (t < 1.3 ? 1 : 0) * flag(2)
+    const drop = smoothstep(0, 0.5, t)
+    const yc = mix(ptr.where.y, 0.06, drop * drop)
+    const xc = ptr.where.x + 0.015 * sin(t * 7)
+    const a = 0.45 * sin(t * 6 + ptr.where.x * 20) * (1 - drop) + 0.2
+    const d = vec2((uv.x - xc) * aspect, uv.y - yc)
+    const q = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
+    const b = clamp((t - 0.35) / 0.85, 0, 1)
+    const hw = 0.042 * (1 - 0.3 * b)
+    const hh = 0.056 * (1 - 0.15 * b)
+    const inside = smoothstep(0.0015, -0.0015, max(abs(q.x) - hw, abs(q.y) - hh)) * on
+    // 0 at the page's foot, 1 at its head, ragged by noise
+    const up = (q.y / hh) * 0.5 + 0.5 + 0.25 * (noise2(q.x * 80 + t, q.y * 80) - 0.5)
+    const line = b * 1.3 - 0.05
+    const left = smoothstep(line - 0.015, line + 0.015, up)
+    body = max(body, inside * left)
+    rim = max(rim, inside * exp(-pow((up - line) / 0.045, 2)) * (b > 0 ? 1 : 0))
+    char = max(char, inside * left * smoothstep(line + 0.2, line, up) * (b > 0 ? 1 : 0))
+    fold = max(fold, inside * (0.5 + 0.5 * sin(q.x * 70)))
+  }
+  return vec4(body, rim, char, fold)
+}
+
 const fire = picture(px => {
   const uv = vec2(px.uv)
   const aspect = size.x / max(size.y, 1)
@@ -458,6 +497,7 @@ const fire = picture(px => {
   const rim = exp(-pow((uv.y - edgeY) / 0.0032, 2)) * smoothstep(0.35, 0.75, noise3(uv.x * aspect * 18, tt * 0.6, 1)) * (0.5 + 0.5 * noise3(uv.x * aspect * 70, tt * 3, 2)) * mix(1, 0.55, cold) * mix(0.15, 1, light)
   const eR = vec3(flameColor(0.75, uv.x) * (rim * 1.4 * power()))
   const sparks = vec3(embers(uv, aspect, tt, hgt) * (flag(1) * mix(1, 0.6, cold)))
+  const pg = vec4(pages(uv, aspect))
   const flames = vec3((eB + eM) * useA() + wisps.sample(uv).rgb * useB() + volume.sample(huv).rgb)
   let em = vec3((flames + eR) + glow * v.glow + sparks)
 
@@ -484,6 +524,9 @@ const fire = picture(px => {
   const lum = dot(tm, vec3(0.2126, 0.7152, 0.0722))
   const cover = clamp(lum * 2.4, 0, 0.97) * light
   col = vec3(col * (1 - cover) + tm)
+  // the dropped page: cream paper, charring above the burn line, a glowing rim
+  const leaf = vec3(mix(vec3(0.93, 0.9, 0.82), vec3(0.16, 0.09, 0.05), pg.z) * (0.86 + 0.14 * pg.w))
+  col = vec3(mix(col, leaf, pg.x * 0.97) + vec3(1, 0.52, 0.16) * (pg.y * 1.1))
   col = vec3(mix(col, vec3(0.08, 0.05, 0.03), charBand * 0.85))
 
   // Context gauge, III: the reading, the context in thousands of tokens shown as
