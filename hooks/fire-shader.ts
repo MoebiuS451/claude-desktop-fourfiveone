@@ -447,7 +447,9 @@ function pages(uv: V2, aspect: number): V4 {
     const words = smoothstep(0.32, 0.4, noise2(q.x * 150 + ln * 17.3, ln * 3.1))
     const glyphs = 0.55 + 0.45 * noise2(q.x * 900, q.y * 700)
     const margin = smoothstep(hw * 0.84, hw * 0.78, abs(q.x)) * smoothstep(-hh * 0.86, -hh * 0.8, q.y) * smoothstep(hh * 0.8, hh * 0.74, q.y)
-    fold = max(fold, inside * band * words * glyphs * margin)
+    // its edge shaded, so the page still shows over the paper in light mode
+    const edge = max(smoothstep(hw * 0.9, hw, abs(q.x)), smoothstep(hh * 0.92, hh, abs(q.y))) * 0.55
+    fold = max(fold, inside * max(band * words * glyphs * margin, edge))
   }
   return vec4(body, rim, char, fold)
 }

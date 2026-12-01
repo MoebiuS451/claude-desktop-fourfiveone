@@ -256,7 +256,8 @@ vec4 pageAt(vec2 uv, float aspect){
   float words = smoothstep(0.32, 0.4, noise2(q.x*150.0 + ln*17.3, ln*3.1));
   float glyphs = 0.55 + 0.45*noise2(q.x*900.0, q.y*700.0);
   float margin = smoothstep(hw*0.84, hw*0.78, abs(q.x))*smoothstep(-hh*0.86, -hh*0.8, q.y)*smoothstep(hh*0.8, hh*0.74, q.y);
-  return vec4(inside*left, inside*exp(-pow((up - line)/0.045, 2.0))*lit, inside*left*smoothstep(line + 0.2, line, up)*lit, inside*band*words*glyphs*margin);
+  float edge = max(smoothstep(hw*0.9, hw, abs(q.x)), smoothstep(hh*0.92, hh, abs(q.y)))*0.55;
+  return vec4(inside*left, inside*exp(-pow((up - line)/0.045, 2.0))*lit, inside*left*smoothstep(line + 0.2, line, up)*lit, inside*max(band*words*glyphs*margin, edge));
 }
 float reading(vec2 pt, float x0, float y0, float u, float value){
   vec2 p = vec2((pt.x - x0)/u, (pt.y - y0)/u);
@@ -595,11 +596,11 @@ function state(frame, t, dt) {
 // Query: engine=0 tongues | 1 particles | 3 volume | 4 tongues+particles (default)
 //        flame=0 pyre | 1 salamander | 2 phoenix | 3 gas | 4 chemical (+5 muted)
 //        k=120 context in thousands of tokens (the °F reading), fill= its share of the threshold
-//        mode=auto (default, follows the system) | light | dark; gauge=0 hides the gauge; clean=1 hides the caption
+//        mode=dark (default) | light | auto (follows the system); gauge=0 hides the gauge; clean=1 hides the caption
 if (Q.has('engine')) U.tech = num('engine', 4)
 const mq = matchMedia('(prefers-color-scheme: light)')
 const baseFlags = U.flags & ~(16 | 64) & ~(Q.get('gauge') === '0' ? 4 : 0)
-const mode = Q.get('mode') || 'auto'
+const mode = Q.get('mode') || 'dark'
 const applyMode = () => {
   const light = mode === 'light' || (mode === 'auto' && mq.matches)
   U.flags = baseFlags + (light ? 16 : 64)

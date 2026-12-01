@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
 [![Claude Code mod](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-0.1.10-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.1.11-blue.svg)](.claude-plugin/plugin.json)
 [![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#install)
 [![Light + dark](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#light-and-dark)
 
@@ -15,7 +15,7 @@ English | [Français](README.fr.md)
 
 ![The fire in motion](docs/preview-animated.gif?v=2026-12-01b)
 
-**Try it in a browser**: [web-version/index.html](web-version/index.html) runs the same shader live in a page, with the pointer, following your system's light or dark mode ([open it directly](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html)).
+**Try it in a browser**: [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) runs the same shader live in a page, with the pointer, dark by default (`?mode=light` for the light mode, `?mode=auto` to follow the system).
 
 ## What it does
 
@@ -25,7 +25,7 @@ English | [Français](README.fr.md)
 - **Three palettes per mode** for the conversation above the fire, with a glass of adjustable transparency.
 - **The context gauge, in degrees Fahrenheit.** The reading at the bottom right is the thread's context in thousands of tokens: 231K of context reads **231 °F**. A heat halo behind the fire runs from dull red to white heat and a burn front creeps along the bottom edge as the context nears the thread's relaunch threshold (Opus ~250K, Sonnet ~200K, Haiku 70% of the window); past it the halo breathes and the whole edge burns.
 - **Cold cache.** After an hour without a request (the prompt cache's lifetime) the fire banks down to embers and smoke; the next request rekindles it.
-- **The pointer.** Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a printed book page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands. The page and the gust also play in the [web version](web-version/index.html).
+- **The pointer.** Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a printed book page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands. The page and the gust also play in the [web version](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html).
 
 ## The conversation over the fire
 
@@ -125,9 +125,9 @@ Two ways to change them:
 
 | Setting (command name) | Values (default in bold) | What it does |
 | :-- | :-- | :-- |
+| Light or dark (`mode`) | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
 | Dark palette (`night`) | **midnight**, kerosene, salamander | The conversation in dark mode. midnight: cool ivory text, ember-orange accent. kerosene: graphite-blue, brass accent. salamander: navy-black, vermilion accent. |
 | Light palette (`paper`) | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
-| Light or dark (`mode`) | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
 | Flame colors (`flames`) | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
 | Flame engine (`engine`) | **tongues+particles**, tongues, particles, volume | tongues+particles: sharp tongues over a softer body of wisps. tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps, a denser wall of fire. volume: a slab of fire traced in depth, softer. |
 | Intensity (`intensity`) | **normal**, muted | muted: softer, dimmer, slower flames. |
@@ -166,6 +166,6 @@ With `mode` at **auto** (the default) the mod follows the light or dark mode cho
 ## Links
 
 - Repository: [MoebiuS451/claude-desktop-fourfiveone](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
-- Live web version: [web-version/index.html](web-version/index.html)
+- Live web version: [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html)
 - Other Claude desktop themes by the same author: [claude-desktop-event-horizon](https://github.com/MoebiuS451/claude-desktop-event-horizon), [claude-desktop-blue-marble](https://github.com/MoebiuS451/claude-desktop-blue-marble), [claude-desktop-matrix-rain](https://github.com/MoebiuS451/claude-desktop-matrix-rain)
 - Claude Code: [plugins](https://code.claude.com/docs/en/plugins), [plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces), [discover plugins](https://code.claude.com/docs/en/discover-plugins)

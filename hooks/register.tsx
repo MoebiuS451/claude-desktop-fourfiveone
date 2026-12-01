@@ -254,9 +254,9 @@ export const register: Register = (on, options) => {
   // a mod loaded for a session has no settings page, and the command lets anyone
   // try every look without reinstalling.
   const CHOICES: Record<string, readonly string[]> = {
+    mode: ['auto', 'dark', 'light'],
     night: Object.keys(NIGHT),
     paper: Object.keys(PAPER),
-    mode: ['auto', 'dark', 'light'],
     engine: Object.keys(ENGINE),
     flames: Object.keys(FLAMES),
     intensity: Object.keys(INTENSITY),
