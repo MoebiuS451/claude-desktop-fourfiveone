@@ -131,7 +131,7 @@ function roles(h: Half) {
 
 function themeOf(n: Half, l: Half, veil: number, mode: Mode): { base: ThemeSetArgs; look: ThemeSetArgs; problems: string[] } {
   const { theme, problems } = makeColors({
-    label: `Fourfiveone · ${n.label} / ${l.label}`,
+    label: `Desktop FourFiveOne · ${n.label} / ${l.label}`,
     ...(mode === 'auto' ? {} : { only: mode }),
     dark: {
       roles: roles(n),
@@ -174,7 +174,7 @@ function themeOf(n: Half, l: Half, veil: number, mode: Mode): { base: ThemeSetAr
       },
     } as unknown as ThemeSetArgs['colors']
     // The glass follows the app's mode untinted (a tint is one raw color)
-    const base: ThemeSetArgs = { colors, backdrop: { scene: 'fourfiveone', glass: { blur: 8, opacity: veil } } }
+    const base: ThemeSetArgs = { colors, backdrop: { scene: 'desktop-fourfiveone', glass: { blur: 8, opacity: veil } } }
     const look: ThemeSetArgs = {
       ...base,
       style: {
@@ -190,7 +190,7 @@ function themeOf(n: Half, l: Half, veil: number, mode: Mode): { base: ThemeSetAr
   const base: ThemeSetArgs = {
     colors: theme,
     overrideColorScheme: mode,
-    backdrop: { scene: 'fourfiveone', glass: { blur: 8, tint: h.glass, opacity: veil } },
+    backdrop: { scene: 'desktop-fourfiveone', glass: { blur: 8, tint: h.glass, opacity: veil } },
   }
   const look: ThemeSetArgs = {
     ...base,

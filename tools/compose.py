@@ -102,9 +102,9 @@ def engines():
 def banner():
     img = Image.open(SHOTS / 't-banner.png').convert('RGB').resize((1280, 640), Image.LANCZOS)
     d = ImageDraw.Draw(img)
-    title = font('georgiab.ttf', 96)
-    w = d.textlength('fourfiveone', font=title)
-    d.text(((1280 - w) / 2, 170), 'fourfiveone', font=title, fill=(240, 232, 220))
+    title = font('georgiab.ttf', 80)
+    w = d.textlength('desktop-fourfiveone', font=title)
+    d.text(((1280 - w) / 2, 180), 'desktop-fourfiveone', font=title, fill=(240, 232, 220))
     sub = font('georgia.ttf', 34)
     line = 'A fire along the bottom of the Claude desktop app'
     w = d.textlength(line, font=sub)

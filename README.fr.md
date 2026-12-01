@@ -1,4 +1,4 @@
-# fourfiveone
+# desktop-fourfiveone
 
 *Un feu le long du bas de l'app Claude desktop, d'après Fahrenheit 451.* Un mod Claude Code.
 
@@ -24,7 +24,7 @@
 
 ```
 /plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
-/plugin install fourfiveone@fourfiveone
+/plugin install desktop-fourfiveone@desktop-fourfiveone
 ```
 
 Redémarrer l'app (un fil garde la version de son démarrage). Un seul mod de fond actif à la fois.

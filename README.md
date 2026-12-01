@@ -1,4 +1,4 @@
-# fourfiveone
+# desktop-fourfiveone
 
 *A fire along the bottom of the Claude desktop app, after Fahrenheit 451.* A Claude Code mod.
 
@@ -24,7 +24,7 @@
 
 ```
 /plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
-/plugin install fourfiveone@fourfiveone
+/plugin install desktop-fourfiveone@desktop-fourfiveone
 ```
 
 Restart the app (a thread keeps the version it started with). Use one background mod at a time.
