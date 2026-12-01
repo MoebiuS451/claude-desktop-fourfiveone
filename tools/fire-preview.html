@@ -12,7 +12,7 @@
 // A WebGL2 copy of hooks/fire-shader.ts, pass for pass (flow x18, soot, bloom,
 // fire), to look at the render outside the app. Keep the two in phase.
 // Query: w, h; flags (+1 embers +2 pointer +4 gauge +8 cold +16 light +32 haze +64 dark)
-//        fill, flame (palette + 5 x muted), height, speed, exposure, glow
+//        fill, k (context in thousands of tokens, the °F reading), flame (palette + 5 x muted), height, speed, exposure, glow
 //        warm= frames simulated before the shot (default 240), t0= start time
 //        live=1 runs in real time; click=x,y,frame (a press, pixels from the top left)
 //        bench=60 times 60 frames (real GPU) and prints the median on screen
@@ -26,7 +26,8 @@ gl.getExtension('EXT_color_buffer_float')
 const NX = 224, NY = 112, SIMH = 0.62, JACOBI = 16
 const U = {
   flags: num('flags', 39), fill: num('fill', 0.35), flame: num('flame', 0), height: num('height', 0.85),
-  speed: num('speed', 1), exposure: num('exposure', 0.9), glow: num('glow', 1), tech: num('tech', 0),
+  speed: num('speed', 1), exposure: num('exposure', 0.9), glow: num('glow', 1), tech: num('tech', 4),
+  kilo: num('k', Math.round(num('fill', 0.35) * 250)),
 }
 
 const mkCommon = (NX, NY) => `#version 300 es
@@ -34,7 +35,7 @@ precision highp float;
 precision highp int;
 uniform vec2 size;
 uniform float time, dt, turn, first;
-uniform float flags, fill, flame, height, speed, exposure, glow, tech;
+uniform float flags, fill, flame, height, speed, exposure, glow, tech, kilo;
 uniform vec4 ptr; // x, y (0..1, y up), last x, last y
 uniform vec4 pinfo; // age, down, live, 0
 uniform sampler2D flowT, sootT, bloomT, partT, partHDR, combT;
@@ -327,7 +328,7 @@ void main(){
   float cover = clamp(lum*2.4, 0.0, 0.97)*light;
   col = col*(1.0 - cover) + tm;
   col = mix(col, vec3(0.08,0.05,0.03), charBand*0.85);
-  float deg = floor(clamp(fl, 0.0, 1.2)*451.0 + 0.5);
+  float deg = min(floor(kilo + 0.5), 999.0); // context in thousands of tokens, read as °F
   float u = 6.0;
   float rd = reading(point, size.x - 9.0*u - 18.0, 12.0 + bandH*size.y, u, deg)*gauge;
   vec3 ink = mix((gT*0.85 + 0.15)*mix(0.55, 0.9, smoothstep(0.95, 1.05, fl)), vec3(0.3,0.14,0.06), light);

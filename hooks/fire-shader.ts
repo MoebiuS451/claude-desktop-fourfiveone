@@ -24,7 +24,7 @@ const v = values({
   speed: [0.4, 1.6],
   exposure: [0.3, 1.6],
   glow: [0, 1.6],
-  tech: [0, 3],      // how the flames are drawn: 0 tongues (A), 1 particles (B), 2 volume (D), 3 tongues + particles
+  tech: [0, 3999],   // engine (0 tongues A, 1 particles B, 2 volume D, 3 tongues + particles) + 4 x context in thousands of tokens
 })
 
 const NX = 224       // the simulation grid, across
@@ -244,9 +244,10 @@ function heatAt(uv: V2, aspect: number, tt: number, lay: number): number {
 // fluid, born along the fuel line, drawn as soft flame wisps added in HDR.
 const PW = 64
 const PH = 64
-const useA = () => (v.tech < 0.5 || v.tech > 2.5 ? 1 : 0)
-const useB = () => (v.tech > 0.5 && v.tech < 1.5 ? 1 : v.tech > 2.5 ? 0.5 : 0)
-const useD = () => (v.tech > 1.5 && v.tech < 2.5 ? 1 : 0)
+const eng = () => mod(v.tech, 4)
+const useA = () => (eng() < 0.5 || eng() > 2.5 ? 1 : 0)
+const useB = () => (eng() > 0.5 && eng() < 1.5 ? 1 : eng() > 2.5 ? 0.5 : 0)
+const useD = () => (eng() > 1.5 && eng() < 2.5 ? 1 : 0)
 function plife(idx: number, gen: number): number {
   return (0.7 + 0.9 * h3(idx, gen, 3)) * mix(0.75, 1.9, clamp((v.height - 0.55) / 0.95, 0, 1)) * mix(1, 0.45, flag(8))
 }
@@ -385,7 +386,7 @@ function segs(p: V2, d: number): number {
   }
   return m
 }
-// "451°F": three digits, a degree ring and an F, its foot at (x0, y0) in points, u points a unit
+// "231°F": up to three digits, a degree ring and an F, its foot at (x0, y0) in points, u points a unit
 function reading(pt: V2, x0: number, y0: number, u: number, value: number): number {
   const p = vec2((pt.x - x0) / u, (pt.y - y0) / u)
   const hd = floor(value / 100)
@@ -485,8 +486,9 @@ const fire = picture(px => {
   col = vec3(col * (1 - cover) + tm)
   col = vec3(mix(col, vec3(0.08, 0.05, 0.03), charBand * 0.85))
 
-  // Context gauge, III: the reading in degrees Fahrenheit, 451 at the threshold
-  const deg = floor(clamp(fl, 0, 1.2) * 451 + 0.5)
+  // Context gauge, III: the reading, the context in thousands of tokens shown as
+  // degrees Fahrenheit (231K of context reads 231 °F)
+  const deg = min(floor(v.tech / 4), 999)
   const u = 6
   const rd = reading(px.point, size.x - 9 * u - 18, 12 + bandH * size.y, u, deg) * gauge
   const ink = vec3(mix(vec3(gT * 0.85 + 0.15) * mix(0.55, 0.9, smoothstep(0.95, 1.05, fl)), vec3(0.3, 0.14, 0.06), light))

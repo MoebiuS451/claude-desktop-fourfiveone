@@ -1,0 +1,602 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Desktop FourFiveOne</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}#r{position:fixed;left:0;top:0;margin:0;padding:8px;font:24px monospace;color:#0f0;background:#000;display:none}canvas{width:100vw;height:100vh}#cap{position:fixed;left:12px;top:8px;font:12px/1.4 Georgia,serif;color:#c9bfae;opacity:.55;text-decoration:none}body.light #cap{color:#5a3a22}#cap:hover{opacity:.9}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<canvas id="c"></canvas>
+<pre id="r"></pre>
+<script>
+// A WebGL2 copy of hooks/fire-shader.ts, pass for pass (flow x18, soot, bloom,
+// fire), to look at the render outside the app. Keep the two in phase.
+// Query: w, h; flags (+1 embers +2 pointer +4 gauge +8 cold +16 light +32 haze +64 dark)
+//        fill, k (context in thousands of tokens, the °F reading), flame (palette + 5 x muted), height, speed, exposure, glow
+//        warm= frames simulated before the shot (default 240), t0= start time
+//        live=1 runs in real time; click=x,y,frame (a press, pixels from the top left)
+//        bench=60 times 60 frames (real GPU) and prints the median on screen
+const Q = new URLSearchParams(location.search)
+const num = (k, d) => (Q.has(k) ? parseFloat(Q.get(k)) : d)
+const W = num('w', window.innerWidth || 1280), H = num('h', window.innerHeight || 720)
+const cv = document.getElementById('c')
+cv.width = W; cv.height = H
+const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false })
+gl.getExtension('EXT_color_buffer_float')
+const NX = 224, NY = 112, SIMH = 0.62, JACOBI = 16
+const U = {
+  flags: num('flags', 39), fill: num('fill', 0.35), flame: num('flame', 0), height: num('height', 0.85),
+  speed: num('speed', 1), exposure: num('exposure', 0.9), glow: num('glow', 1), tech: num('tech', 4),
+  kilo: num('k', Math.round(num('fill', 0.35) * 250)),
+}
+
+const mkCommon = (NX, NY) => `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 size;
+uniform float time, dt, turn, first;
+uniform float flags, fill, flame, height, speed, exposure, glow, tech, kilo;
+uniform vec4 ptr; // x, y (0..1, y up), last x, last y
+uniform vec4 pinfo; // age, down, live, 0
+uniform sampler2D flowT, sootT, bloomT, partT, partHDR, combT;
+const float PW = 128.0, PH = 64.0;
+out vec4 outColor;
+const float NX = ${NX}.0, NY = ${NY}.0, SIMH = ${SIMH}, JACOBI = ${JACOBI}.0;
+float flag(float k){ return mod(floor(flags / k), 2.0); }
+float muted(){ return flame > 4.5 ? 1.0 : 0.0; }
+float pal(){ return flame > 4.5 ? flame - 5.0 : flame; }
+uint hsh(uint x){ x ^= x >> 16u; x *= 73244475u; x ^= x >> 16u; x *= 73244475u; x ^= x >> 16u; return x; }
+float h3(float x, float y, float z){ return float(hsh(uint(int(x) * 73856093 ^ int(y) * 19349663 ^ int(z) * 83492791))) / 4294967296.0; }
+float noise3(float x, float y, float z){
+  float ix = floor(x), iy = floor(y), iz = floor(z);
+  float fx = x - ix, fy = y - iy, fz = z - iz;
+  float ux = fx*fx*(3.0-2.0*fx), uy = fy*fy*(3.0-2.0*fy), uz = fz*fz*(3.0-2.0*fz);
+  float a = mix(mix(h3(ix,iy,iz), h3(ix+1.0,iy,iz), ux), mix(h3(ix,iy+1.0,iz), h3(ix+1.0,iy+1.0,iz), ux), uy);
+  float b = mix(mix(h3(ix,iy,iz+1.0), h3(ix+1.0,iy,iz+1.0), ux), mix(h3(ix,iy+1.0,iz+1.0), h3(ix+1.0,iy+1.0,iz+1.0), ux), uy);
+  return mix(a, b, uz);
+}
+float noise2(float x, float y){
+  float ix = floor(x), iy = floor(y); float fx = x - ix, fy = y - iy;
+  float ux = fx*fx*(3.0-2.0*fx), uy = fy*fy*(3.0-2.0*fy);
+  return mix(mix(h3(ix,iy,3.0), h3(ix+1.0,iy,3.0), ux), mix(h3(ix,iy+1.0,3.0), h3(ix+1.0,iy+1.0,3.0), ux), uy);
+}
+float fbm3(float x, float y, float z){
+  float f = 0.0, amp = 0.5, fr = 1.0;
+  for (int i = 0; i < 3; i++){ float o = float(i);
+    f += amp * noise3(x*fr + o*17.1, y*fr - o*9.3, z*fr*0.7 + o*3.1); amp *= 0.5; fr *= 2.07; }
+  return f / 0.875;
+}
+vec3 blackbody(float t){
+  float tk = max(t, 700.0);
+  float br = 1.0/(0.0846*(exp(14388.0/(0.61*tk))-1.0));
+  float bg = 1.0/(0.0503*(exp(14388.0/(0.55*tk))-1.0));
+  float bb = 1.0/(0.0217*(exp(14388.0/(0.465*tk))-1.0));
+  float m = max(max(br,bg), max(bb, 1e-7));
+  return vec3(br/m, bg/m, bb/m);
+}
+vec3 flameColor(float t, float x){
+  float d = pal();
+  vec3 pyre = blackbody(850.0 + 2100.0*t) * vec3(1.0, 0.93, 0.86);
+  vec3 sal = blackbody(780.0 + 1350.0*t) * vec3(1.0, 0.72, 0.6);
+  vec3 pho = blackbody(1150.0 + 4400.0*t);
+  vec3 gas = mix(mix(vec3(0.22,0.08,0.85), vec3(0.15,0.5,1.0), smoothstep(0.15,0.6,t)), vec3(0.78,0.93,1.0), smoothstep(0.75,1.25,t));
+  float z1 = 0.5 + 0.5*sin(x*7.3 + time*0.11);
+  float z2 = 0.5 + 0.5*sin(x*4.1 - time*0.07 + 2.0);
+  vec3 salts = mix(mix(vec3(0.2,1.0,0.35), vec3(0.62,0.28,1.0), z1), vec3(1.0,0.1,0.22), z2*0.7);
+  vec3 chem = mix(salts*salts*1.15, vec3(1.0,0.98,0.9), smoothstep(1.1,1.7,t)*0.6);
+  return pyre*max(1.0-abs(d),0.0) + sal*max(1.0-abs(d-1.0),0.0) + pho*max(1.0-abs(d-2.0),0.0) + gas*max(1.0-abs(d-3.0),0.0) + chem*max(1.0-abs(d-4.0),0.0);
+}
+float power(){ float d = pal(); return max(1.0-abs(d),0.0) + 1.05*max(1.0-abs(d-1.0),0.0) + 0.9*max(1.0-abs(d-2.0),0.0) + 1.5*max(1.0-abs(d-3.0),0.0) + 0.75*max(1.0-abs(d-4.0),0.0); }
+vec4 fat(vec2 c){ return texelFetch(flowT, ivec2(clamp(c, vec2(0), vec2(NX-1.0, NY-1.0))), 0); }
+vec4 sat(vec2 c){ return texelFetch(sootT, ivec2(clamp(c, vec2(0), vec2(NX-1.0, NY-1.0))), 0); }
+vec4 flowAt(vec2 q){
+  vec2 qc = clamp(q, vec2(0), vec2(NX-1.001, NY-1.001)); vec2 i = floor(qc); vec2 f = qc - i;
+  return mix(mix(fat(i), fat(i+vec2(1,0)), f.x), mix(fat(i+vec2(0,1)), fat(i+vec2(1,1)), f.x), f.y);
+}
+float cubicW(sampler2D T, vec2 uv){
+  vec2 ts = vec2(textureSize(T, 0)); vec2 q = uv*ts - 0.5; vec2 i = floor(q); vec2 f = q - i;
+  float r = 0.0;
+  for (int y = -1; y <= 2; y++){ float wy = y == -1 ? ((-0.5*f.y + 1.0)*f.y - 0.5)*f.y : y == 0 ? (1.5*f.y - 2.5)*f.y*f.y + 1.0 : y == 1 ? ((-1.5*f.y + 2.0)*f.y + 0.5)*f.y : (0.5*f.y - 0.5)*f.y*f.y;
+    for (int x = -1; x <= 2; x++){ float wx = x == -1 ? ((-0.5*f.x + 1.0)*f.x - 0.5)*f.x : x == 0 ? (1.5*f.x - 2.5)*f.x*f.x + 1.0 : x == 1 ? ((-1.5*f.x + 2.0)*f.x + 0.5)*f.x : (0.5*f.x - 0.5)*f.x*f.x;
+      r += wx*wy*texelFetch(T, ivec2(clamp(i + vec2(x, y), vec2(0), ts - 1.0)), 0).w; } }
+  return r;
+}
+float plife(float idx, float gen){ return (0.7 + 0.9*h3(idx, gen, 3.0))*mix(0.75, 1.9, clamp((height - 0.55)/0.95, 0.0, 1.0))*mix(1.0, 0.45, flag(8.0)); }
+float fuel(float x, float t){
+  float n = fbm3(x*0.11, t*0.9, 1.7);
+  float gaps = smoothstep(0.25, 0.55, noise3(x*0.03, t*0.08, 5.2) + 0.12);
+  return clamp((0.15 + 1.5*n*n)*gaps, 0.0, 1.3);
+}
+`
+
+const COMMON = mkCommon(NX, NY)
+const HEAT = `float heatAt(vec2 uv, float aspect, float tt, float lay){
+  vec2 su = vec2(uv.x, uv.y/SIMH);
+  vec4 fw = flowAt(vec2(su.x*NX - 0.5, su.y*NY - 0.5));
+  vec2 q = vec2((uv.x + clamp(fw.x, -25.0, 25.0)*0.0007)*aspect, uv.y);
+  float n1 = fbm3(q.x*7.5 + lay*5.3, q.y*2.2 - tt*1.4, tt*0.4);
+  float n2 = fbm3(q.x*11.0 + lay*7.0 + n1*1.5, q.y*7.5 - tt*3.4, tt*0.9);
+  float env = fuel(uv.x*NX, tt);
+  float H = 0.236*pow(height/0.85, 1.8)*(0.12 + 2.6*pow(n1, 2.2))*(0.35 + 0.8*env)*mix(1.0, 0.45, flag(8.0));
+  float body = clamp(1.0 - uv.y/max(H, 0.001), 0.0, 1.0);
+  float lick = smoothstep(0.55, 0.8, n2)*smoothstep(H*1.9, H*0.9, uv.y)*smoothstep(H*0.5, H, uv.y)*0.45;
+  return (pow(body, 1.5)*(0.35 + 1.0*n2) + lick)*0.82*mix(1.0, 0.45, flag(8.0)) + fw.w*0.4*n2*n2*smoothstep(0.3, 0.8, fw.w);
+}vec3 embers(vec2 uv, float aspect, float tt, float hgt){
+  vec3 col = vec3(0);
+  for (int i = 0; i < 3; i++){ float k = float(i);
+    float n = 18.0 + k*14.0; float rise = 0.09 + 0.05*k;
+    vec2 q = vec2(uv.x*aspect*n, (uv.y - tt*rise)*n); vec2 cl = floor(q);
+    float rnd = h3(cl.x + 31.0*k, cl.y, 7.0 + k);
+    float live = step(rnd, 0.05 + 0.02*k);
+    float sway = 0.22*sin(tt*(1.3 + rnd*2.0) + rnd*40.0);
+    vec2 pos = vec2(0.5 + (h3(cl.x, cl.y+5.0, k) - 0.5)*0.5 + sway, 0.5 + (h3(cl.x+9.0, cl.y, k) - 0.5)*0.5);
+    vec2 d = fract(q) - pos;
+    float r = 0.035 + 0.04*h3(cl.x+2.0, cl.y+3.0, k);
+    float g = exp(-(d.x*d.x)/(r*r) - (d.y*d.y)/(r*r*7.0));
+    float flick = 0.55 + 0.45*sin(tt*(9.0 + rnd*13.0) + rnd*60.0);
+    float fade = pow(smoothstep(0.48*hgt + 0.08, 0.04, uv.y), 1.6)*smoothstep(0.0, 0.04, uv.y);
+    vec3 hot = blackbody(1500.0 + 1300.0*h3(cl.x, cl.y, k + 11.0));
+    col += hot*(g*live*flick*fade*(1.6 - 0.35*k));
+  }
+  return col;
+}
+`;
+const FLOW = COMMON + `
+void main(){
+  vec2 c = floor(gl_FragCoord.xy);
+  vec4 me = fat(c), L = fat(c-vec2(1,0)), R = fat(c+vec2(1,0)), D = fat(c-vec2(0,1)), Up = fat(c+vec2(0,1));
+  vec4 o = me;
+  if (turn < 0.5){
+    float sp = speed; float h = min(dt, 0.05)*sp; float cold = flag(8.0);
+    vec4 a = flowAt(c - me.xy*h);
+    vec2 vel = mix(a.xy, (L.xy + R.xy + D.xy + Up.xy)*0.25, 0.12); float heat = a.w;
+    float cur = (R.y - L.y - Up.x + D.x)*0.5;
+    float cL = abs(fat(c-vec2(2,0)).y - me.y - fat(c+vec2(-1,1)).x + fat(c+vec2(-1,-1)).x);
+    float cR = abs(me.y - fat(c+vec2(2,0)).y - fat(c+vec2(1,1)).x + fat(c+vec2(1,-1)).x);
+    float cD = abs(fat(c+vec2(1,-1)).y - fat(c+vec2(-1,-1)).y - me.x + fat(c-vec2(0,2)).x);
+    float cU = abs(fat(c+vec2(1,1)).y - fat(c+vec2(-1,1)).y - fat(c+vec2(0,2)).x + me.x);
+    vec2 gN = vec2(cR - cL, cU - cD); float gl = max(length(gN), 0.0001);
+    vel += vec2(gN.y, -gN.x)*(cur/gl)*(2.2*h)*smoothstep(0.02, 0.2, heat);
+    vel += vec2(0,1)*(heat*165.0*h);
+    float nx = c.x*0.075, ny = c.y*0.075 - time*0.9*sp, nz = time*0.33*sp, e = 0.6;
+    float dnx = noise3(nx+e,ny,nz) - noise3(nx-e,ny,nz);
+    float dny = noise3(nx,ny+e,nz) - noise3(nx,ny-e,nz);
+    vel += vec2(dny, -dnx)*(170.0*h*min(heat*2.0, 1.0));
+    if (pinfo.z > 0.5 && flag(2.0) > 0.5){
+      vec2 pc = vec2(ptr.x*NX, ptr.y/SIMH*NY);
+      vec2 pv = vec2(ptr.x - ptr.z, (ptr.y - ptr.w)/SIMH)*vec2(NX, NY);
+      vec2 dd = c - pc; float fall = exp(-dot(dd,dd)/240.0);
+      vel += clamp(pv, vec2(-6), vec2(6))*(fall*9.0);
+      float press = pinfo.y > 0.5 && pinfo.x < 0.35 ? 1.0 : 0.0;
+      vec2 db = c - vec2(pc.x, 7.0);
+      float burst = exp(-(db.x*db.x)/30.0 - (db.y*db.y)/18.0)*press;
+      heat += burst*0.5; vel += vec2(0,1)*(burst*40.0);
+    }
+    heat = mix(heat, (L.w + R.w + D.w + Up.w)*0.25, 0.22);
+    float bed = smoothstep(4.0, 0.0, c.y);
+    float f = fuel(c.x, time*sp)*mix(1.0, 0.32, cold);
+    heat = max(heat, f*bed);
+    vel.y = mix(vel.y, 26.0 + 30.0*f, bed*0.35);
+    float cool = (1.0/max(height,0.3))*mix(1.0, 2.6, cold)*(0.6 + 0.8*noise3(c.x*0.11, c.y*0.11 - time*0.7, time*0.5));
+    heat = max(heat*exp(-0.85*cool*h) - 0.1*cool*h, 0.0);
+    heat *= smoothstep(NY-1.0, NY-10.0, c.y);
+    vel *= exp(-mix(1.6, 0.4, min(heat*3.0, 1.0))*h);
+    float s2 = length(vel); vel = s2 > 70.0 ? vel*(70.0/s2) : vel;
+    o = first > 0.5 ? vec4(0) : vec4(vel, me.z*0.9, min(heat, 1.6));
+  } else if (turn < 1.5 + JACOBI){
+    float div = 0.5*(R.x - L.x + Up.y - D.y);
+    o = vec4(me.xy, (L.z + R.z + D.z + Up.z - div)*0.25, me.w);
+  } else {
+    vec2 vel = me.xy - vec2(R.z - L.z, Up.z - D.z)*0.5;
+    vel = c.y < 0.5 ? vec2(vel.x, max(vel.y, 0.0)) : vel;
+    o = vec4(vel, me.z, me.w);
+  }
+  outColor = o;
+}`
+
+const SOOT = COMMON + `
+void main(){
+  vec2 c = floor(gl_FragCoord.xy);
+  vec4 me = fat(c);
+  float h = min(dt, 0.05)*speed;
+  vec2 q = clamp(c - me.xy*h, vec2(0), vec2(NX-1.001, NY-1.001)); vec2 i = floor(q); vec2 f = q - i;
+  float s = mix(mix(sat(i).x, sat(i+vec2(1,0)).x, f.x), mix(sat(i+vec2(0,1)).x, sat(i+vec2(1,1)).x, f.x), f.y);
+  s = mix(s, (sat(c-vec2(1,0)).x + sat(c+vec2(1,0)).x + sat(c-vec2(0,1)).x + sat(c+vec2(0,1)).x)*0.25, 0.3);
+  float born = smoothstep(0.04, 0.2, me.w)*smoothstep(0.55, 0.2, me.w)*mix(0.35, 1.4, flag(8.0));
+  float nx = (s + born*h*1.2)*exp(-h*0.45)*smoothstep(NY-1.0, NY-14.0, c.y);
+  outColor = vec4(first > 0.5 ? 0.0 : clamp(nx, 0.0, 1.0), 0, 0, 1);
+}`
+
+const BLOOM = COMMON + HEAT + `
+uniform vec2 bsize;
+void main(){
+  vec2 uv = gl_FragCoord.xy / bsize;
+  vec2 su = vec2(uv.x, uv.y/SIMH);
+  float hh = heatAt(uv, size.x/max(size.y, 1.0), time*speed*mix(1.0, 0.7, muted()), 0.0);
+  vec3 e = tech > 0.5 && tech < 1.5 ? texture(partHDR, uv).rgb : flameColor(hh, uv.x)*(pow(hh, 2.4)*2.0*power());
+  if (tech > 3.5) e += texture(partHDR, uv).rgb*0.5;
+  if (tech > 1.5 && tech < 2.5){ float T = uv.y/SIMH <= 1.0 ? max(cubicW(combT, vec2(uv.x, uv.y/SIMH)), 0.0) : 0.0; e = flameColor(T*0.95, uv.x)*(pow(T, 2.2)*2.4*power()); }
+  outColor = vec4(e, 1);
+}`
+
+const FIRE = COMMON + HEAT + `
+const int SEG[11] = int[11](0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0x71);
+float segs(vec2 p, float d){
+  int bits = SEG[int(clamp(d, 0.0, 10.0))]; float w = 0.13; float m = 0.0;
+  float hx = max(abs(p.x - 0.5) - 0.36, 0.0), vU = max(abs(p.y - 1.5) - 0.36, 0.0), vD = max(abs(p.y - 0.5) - 0.36, 0.0);
+  float dist[7] = float[7](length(vec2(hx, p.y-2.0)), length(vec2(p.x-1.0, vU)), length(vec2(p.x-1.0, vD)), length(vec2(hx, p.y)), length(vec2(p.x, vD)), length(vec2(p.x, vU)), length(vec2(hx, p.y-1.0)));
+  for (int k = 0; k < 7; k++){ float on = float((bits >> k) & 1); m = max(m, on*smoothstep(w, w*0.55, dist[k])); }
+  return m;
+}
+float reading(vec2 pt, float x0, float y0, float u, float value){
+  vec2 p = vec2((pt.x - x0)/u, (pt.y - y0)/u);
+  float hd = floor(value/100.0), td = floor(mod(value, 100.0)/10.0), od = mod(value, 10.0);
+  float m = 0.0;
+  m = max(m, (hd > 0.5 ? 1.0 : 0.0)*segs(p, hd));
+  m = max(m, (value > 9.5 ? 1.0 : 0.0)*segs(p - vec2(1.6, 0), td));
+  m = max(m, segs(p - vec2(3.2, 0), od));
+  float ring = abs(length(p - vec2(4.85, 1.75)) - 0.28);
+  m = max(m, smoothstep(0.11, 0.06, ring));
+  m = max(m, segs(p - vec2(5.5, 0), 10.0));
+  return m;
+}
+void main(){
+  vec2 uv = gl_FragCoord.xy / size;
+  vec2 point = gl_FragCoord.xy;
+  float aspect = size.x / max(size.y, 1.0);
+  float sp = speed*mix(1.0, 0.7, muted());
+  float tt = time*sp; float cold = flag(8.0); float hgt = height;
+  float light = clamp(flag(16.0) - flag(64.0), 0.0, 1.0);
+  vec4 lowGlow = textureLod(bloomT, uv, 4.5);
+  float shimmer = dot(lowGlow.rgb, vec3(0.33))*flag(32.0);
+  vec2 hz = vec2((noise3(uv.x*aspect*22.0, uv.y*18.0 - tt*2.4, tt) - 0.5)*0.006, (noise3(uv.x*aspect*22.0 + 7.0, uv.y*18.0 - tt*2.4, tt + 3.0) - 0.5)*0.008);
+  vec2 huv = uv + hz*clamp(shimmer*2.2, 0.0, 1.0);
+  float vig = smoothstep(1.25, 0.25, length(vec2((uv.x - 0.5)*1.3, uv.y - 0.55)));
+  vec3 night = mix(vec3(0.012,0.016,0.03), vec3(0.03,0.04,0.068), vig);
+  float fib = noise2(huv.x*aspect*260.0, huv.y*60.0)*0.6 + noise2(huv.x*aspect*40.0 + 9.0, huv.y*120.0)*0.4;
+  vec3 paper = vec3(0.94,0.912,0.855)*(0.965 + 0.06*fib)*(0.93 + 0.07*vig);
+  float edgeY = (0.028 + 0.02*hgt)*mix(1.0, 0.6, cold) + 0.018*(noise2(uv.x*aspect*9.0, tt*0.04)*0.65 + noise2(uv.x*aspect*23.0, 5.0)*0.35 - 0.5);
+  float chr = smoothstep(edgeY + 0.006, edgeY - 0.004, uv.y);
+  float toast = pow(smoothstep(edgeY + 0.3*hgt, edgeY, uv.y), 1.4);
+  vec3 ground = mix(paper, paper*vec3(0.62,0.42,0.26), toast*0.7);
+  ground = mix(ground, mix(vec3(0.1,0.06,0.035), vec3(0.03,0.02,0.015), smoothstep(edgeY, 0.0, uv.y)), chr);
+  vec3 col = mix(night, ground, light);
+  float fl = fill; float gauge = flag(4.0);
+  float pulse = fl > 1.0 ? 0.75 + 0.25*sin(time*2.2) : 1.0;
+  vec3 gT = blackbody(900.0 + 5600.0*pow(clamp(fl, 0.0, 1.2), 1.3));
+  float haloShape = exp(-uv.y/(0.2 + 0.12*hgt))*(0.75 + 0.25*noise2(uv.x*aspect*1.5, time*0.1));
+  float haloA = haloShape*(0.05 + 0.15*clamp(fl, 0.0, 1.2))*pulse*gauge;
+  col = mix(col + gT*(haloA*0.9), col*mix(vec3(1), gT*0.55 + 0.45, haloA*1.4), light);
+  float sm = texture(sootT, vec2(huv.x, clamp(huv.y/SIMH, 0.0, 1.0))).x;
+  float smk = clamp(sm*(0.6 + 0.8*noise3(uv.x*aspect*6.0, uv.y*5.0 - tt*0.6, tt*0.2)), 0.0, 1.0);
+  col = mix(col + vec3(0.11,0.115,0.13)*smk*0.35, col*(1.0 - 0.16*smk), light);
+  float back = heatAt(vec2(huv.x*0.8 + 0.31, huv.y*0.82), aspect, tt*0.7, 1.0)*0.75;
+  float mainH = heatAt(huv, aspect, tt, 0.0);
+  vec3 eB = flameColor(back*0.85, uv.x + 0.2)*(pow(back, 2.6)*1.6*power());
+  vec3 eM = flameColor(mainH, uv.x)*(pow(mainH, 2.4)*2.8*power());
+  vec3 glw = textureLod(bloomT, uv, 2.5).rgb*0.22 + textureLod(bloomT, uv, 4.5).rgb*0.14;
+  float rim = exp(-pow((uv.y - edgeY)/0.0032, 2.0))*smoothstep(0.35, 0.75, noise3(uv.x*aspect*18.0, tt*0.6, 1.0))*(0.5 + 0.5*noise3(uv.x*aspect*70.0, tt*3.0, 2.0))*mix(1.0, 0.55, cold)*mix(0.15, 1.0, light);
+  vec3 eR = flameColor(0.75, uv.x)*(rim*1.4*power());
+  vec3 sparks = embers(uv, aspect, tt, hgt)*(flag(1.0)*mix(1.0, 0.6, cold));
+  vec3 flames = eB + eM;
+  if (tech > 0.5 && tech < 1.5) flames = texture(partHDR, uv).rgb;
+  if (tech > 3.5) flames += texture(partHDR, uv).rgb*0.5;
+  if (tech > 1.5 && tech < 2.5){
+    vec2 cu = vec2(huv.x, huv.y/SIMH);
+    float T = cu.y <= 1.0 ? max(cubicW(combT, cu), 0.0) : 0.0;
+    vec2 ts = 1.0/vec2(textureSize(combT, 0));
+    float gx = cubicW(combT, cu + vec2(ts.x, 0)) - cubicW(combT, cu - vec2(ts.x, 0));
+    float gy = cubicW(combT, cu + vec2(0, ts.y)) - cubicW(combT, cu - vec2(0, ts.y));
+    float relief = clamp(1.0 + 1.6*(-gy*0.6 - gx*0.25), 0.6, 1.5);
+    flames = flameColor(T*0.95, uv.x)*(pow(T, 2.2)*2.4*power()*relief);
+  }
+  if (tech > 2.5 && tech < 3.5){
+    // D: a slab of fire 1 unit deep, seen in perspective, integrated over 20 slices with absorption
+    vec3 ro = vec3(0.5*aspect, 0.22, -2.2);
+    vec3 rd = normalize(vec3((huv.x - 0.5)*aspect, huv.y - 0.22, 2.2));
+    vec3 acc = vec3(0); float trans = 1.0;
+    for (int i = 0; i < 20; i++){
+      float z = mix(-0.5, 0.5, (float(i) + 0.5)/20.0);
+      vec3 p = ro + rd*((z - ro.z)/rd.z);
+      if (p.y < 0.0 || p.x < 0.0 || p.x > aspect) continue;
+      float n1 = fbm3(p.x*7.5, p.y*2.2 - tt*1.4, p.z*0.6 + tt*0.4);
+      float n2 = fbm3(p.x*11.0 + n1*1.5, p.y*7.5 - tt*3.4, p.z*1.2 + tt*0.9);
+      float env = fuel(p.x/aspect*NX, tt + z*4.0);
+      float H = 0.236*pow(height/0.85, 1.8)*(0.12 + 2.6*pow(n1, 2.2))*(0.35 + 0.8*env)*mix(1.0, 0.45, flag(8.0));
+      float body = clamp(1.0 - p.y/max(H, 0.001), 0.0, 1.0);
+      float T = max(pow(body, 1.5)*(0.35 + n2)*(1.0 - 2.0*z*z), 0.0);
+      acc += trans*flameColor(T, p.x/aspect)*(pow(T, 2.4)*2.6*power())*0.16;
+      trans *= exp(-T*0.12);
+    }
+    flames = acc;
+  }
+  vec3 em = (flames + eR) + glw*glow + sparks;
+  float bandH = 3.5/max(size.y, 1.0);
+  float front = clamp(fl, 0.0, 1.0);
+  float band = smoothstep(bandH, bandH*0.4, uv.y);
+  float burnt = smoothstep(front + 0.002, front - 0.002, uv.x);
+  float lip = exp(-pow((uv.x - front)*aspect/0.006, 2.0))*(fl > 1.0 ? 0.0 : 1.0);
+  float smoulder = noise3(uv.x*aspect*140.0, tt*1.5, 3.0)*burnt;
+  float over = fl > 1.0 ? pulse : 0.0;
+  em += blackbody(1700.0)*(band*gauge*(lip*3.0 + smoulder*0.35 + over*0.8));
+  float charBand = band*gauge*burnt*light;
+  float m0 = dot(em, vec3(0.2126,0.7152,0.0722));
+  em = mix(em, mix(vec3(m0), em, 0.55)*0.5, muted());
+  vec3 ec = em*exposure;
+  vec3 tm = pow(clamp((ec*(ec*2.51 + 0.03))/(ec*(ec*2.43 + 0.59) + 0.14), 0.0, 1.0), vec3(0.4545));
+  float lum = dot(tm, vec3(0.2126,0.7152,0.0722));
+  float cover = clamp(lum*2.4, 0.0, 0.97)*light;
+  col = col*(1.0 - cover) + tm;
+  col = mix(col, vec3(0.08,0.05,0.03), charBand*0.85);
+  float deg = min(floor(kilo + 0.5), 999.0); // context in thousands of tokens, read as °F
+  float u = 6.0;
+  float rd = reading(point, size.x - 9.0*u - 18.0, 12.0 + bandH*size.y, u, deg)*gauge;
+  vec3 ink = mix((gT*0.85 + 0.15)*mix(0.55, 0.9, smoothstep(0.95, 1.05, fl)), vec3(0.3,0.14,0.06), light);
+  col = mix(col, ink, rd*mix(0.75, 0.85, light));
+  float dith = (h3(gl_FragCoord.x, gl_FragCoord.y, floor(time*60.0)) - 0.5)/255.0;
+  outColor = vec4(clamp(col, 0.0, 1.0) + dith, 1);
+}`
+
+// B: GPU particles carried by the fluid, each a soft flame wisp, added in HDR
+const PUPD = COMMON + `
+void main(){
+  ivec2 id = ivec2(gl_FragCoord.xy);
+  vec4 p = texelFetch(partT, id, 0);
+  float idx = float(id.y)*PW + float(id.x);
+  float h = min(dt, 0.05)*speed*mix(1.0, 0.7, muted());
+  float gen = p.w;
+  float life = plife(idx, gen);
+  if (first > 0.5){ outColor = vec4(h3(idx, 0.0, 1.0), 0.01, life*h3(idx, 0.0, 4.0), 0.0); return; }
+  p.z += h;
+  if (p.z > life){
+    gen += 1.0;
+    float x = h3(idx, gen, 1.0);
+    float f = fuel(x*NX, time*speed*0.35);
+    float ok = step(h3(idx, gen, 2.0), clamp(0.25 + f*0.4, 0.0, 1.0)*mix(1.0, 0.35, flag(8.0)));
+    outColor = vec4(x, 0.004 + 0.012*h3(idx, gen, 5.0), ok > 0.5 ? 0.0 : 1e3, gen);
+    return;
+  }
+  vec4 fw = flowAt(vec2(p.x*NX - 0.5, p.y/SIMH*NY - 0.5));
+  vec2 vel = vec2(clamp(fw.x, -30.0, 30.0)/NX, clamp(fw.y, -10.0, 70.0)*SIMH/NY)*0.5;
+  float a = p.z/life;
+  float aspect = size.x/max(size.y, 1.0);
+  vel.y += (0.13 + 0.09*h3(idx, gen, 7.0))*(1.0 - 0.45*a)*mix(0.8, 1.6, clamp((height - 0.55)/0.95, 0.0, 1.0));
+  float nx = p.x*aspect*7.0, ny = p.y*5.0 - time*1.2, nz = time*0.5, e = 0.35;
+  float dnx = noise3(nx+e, ny, nz) - noise3(nx-e, ny, nz), dny = noise3(nx, ny+e, nz) - noise3(nx, ny-e, nz);
+  vel += vec2(dny, -dnx)*vec2(0.16/aspect, 0.06)*(0.3 + 1.2*a);
+  p.xy += vel*h;
+  outColor = p;
+}`
+const PVS = COMMON.replace('out vec4 outColor;', '') + `
+out vec4 vp;
+void main(){
+  int id = gl_VertexID; ivec2 c = ivec2(id % 128, id / 128);
+  vec4 p = texelFetch(partT, c, 0);
+  float idx = float(c.y)*PW + float(c.x);
+  float life = plife(idx, p.w);
+  float a = clamp(p.z/life, 0.0, 1.0);
+  float alive = p.z >= 0.0 && p.z <= life ? 1.0 : 0.0;
+  gl_Position = alive > 0.5 ? vec4(p.x*2.0 - 1.0, p.y*2.0 - 1.0, 0.0, 1.0) : vec4(9.0, 9.0, 0.0, 1.0);
+  gl_PointSize = min(64.0, (10.0 + 54.0*sqrt(a))*size.y/720.0);
+  vp = vec4(a, p.w, idx, alive);
+}`
+const PFS = COMMON + `
+in vec4 vp;
+void main(){
+  vec2 c = gl_PointCoord*2.0 - 1.0; c.y = -c.y;
+  float a = vp.x;
+  float m = exp(-(c.x*c.x*mix(2.5, 9.0, a) + (c.y + 0.1)*(c.y + 0.1)*1.6));
+  float w = noise3(c.x*3.0 + vp.z*0.37, c.y*2.4 - time*2.6, vp.y*1.7 + vp.z*0.013);
+  m *= (0.3 + 0.7*smoothstep(0.2 + 0.3*a, 0.85, w + 0.3*(1.0 - a)))*smoothstep(1.0, 0.6, length(c));
+  float t = 1.25*pow(1.0 - a, 1.3);
+  vec3 col = flameColor(t, gl_FragCoord.x/size.x)*power();
+  outColor = vec4(col*(m*pow(1.0 - a, 1.2)*smoothstep(0.0, 0.2, a)*0.05*vp.w), 1.0);
+}`
+
+// C: combustion at 448 x 224. flow: velocity, pressure, temperature; soot: smoke (r), fuel (g).
+// Fuel burns where it is hot enough, the reaction heats the gas, the heat cools as T^4.
+const CNX = 448, CNY = 224
+const CCOMMON = mkCommon(CNX, CNY)
+const FLOWC = CCOMMON + `
+float react(float fuel, float T){ return fuel*smoothstep(0.22, 0.42, T); }
+void main(){
+  vec2 c = floor(gl_FragCoord.xy);
+  vec4 me = fat(c), L = fat(c-vec2(1,0)), R = fat(c+vec2(1,0)), D = fat(c-vec2(0,1)), Up = fat(c+vec2(0,1));
+  vec4 o = me; float k = NY/112.0;
+  if (turn < 0.5){
+    float h = min(dt, 0.05)*speed; float cold = flag(8.0);
+    vec2 back = c - me.xy*h;
+    vec4 a = flowAt(back);
+    vec2 vel = mix(a.xy, (L.xy + R.xy + D.xy + Up.xy)*0.25, 0.05);
+    float T = max(cubicW(flowT, (back + 0.5)/vec2(NX, NY)), 0.0);
+    float fu = texelFetch(sootT, ivec2(c), 0).g;
+    float r = min(react(fu, T)*14.0*h, fu);
+    T += r*1.3;
+    float cur = (R.y - L.y - Up.x + D.x)*0.5;
+    float cL = abs(fat(c-vec2(2,0)).y - me.y - fat(c+vec2(-1,1)).x + fat(c+vec2(-1,-1)).x);
+    float cR = abs(me.y - fat(c+vec2(2,0)).y - fat(c+vec2(1,1)).x + fat(c+vec2(1,-1)).x);
+    float cD = abs(fat(c+vec2(1,-1)).y - fat(c+vec2(-1,-1)).y - me.x + fat(c-vec2(0,2)).x);
+    float cU = abs(fat(c+vec2(1,1)).y - fat(c+vec2(-1,1)).y - fat(c+vec2(0,2)).x + me.x);
+    vec2 gN = vec2(cR - cL, cU - cD); float gl = max(length(gN), 0.0001);
+    vel += vec2(gN.y, -gN.x)*(cur/gl)*(10.0*h);
+    vel += vec2(0,1)*(T*150.0*k*h);
+    float nx = c.x*0.075/k, ny = c.y*0.075/k - time*0.9*speed, nz = time*0.33*speed, e = 0.6;
+    float dnx = noise3(nx+e,ny,nz) - noise3(nx-e,ny,nz), dny = noise3(nx,ny+e,nz) - noise3(nx,ny-e,nz);
+    vel += vec2(dny, -dnx)*(140.0*k*h*min(T*2.0, 1.0));
+    float mx = c.x*0.2/k, my = c.y*0.2/k - time*2.4*speed, mz = time*0.8*speed;
+    float enx = noise3(mx+e,my,mz) - noise3(mx-e,my,mz), eny = noise3(mx,my+e,mz) - noise3(mx,my-e,mz);
+    vel += vec2(eny, -enx)*(260.0*k*h*min(T*2.0, 1.0));
+    if (pinfo.z > 0.5 && flag(2.0) > 0.5){
+      vec2 pc = vec2(ptr.x*NX, ptr.y/SIMH*NY); vec2 pv = vec2(ptr.x - ptr.z, (ptr.y - ptr.w)/SIMH)*vec2(NX, NY);
+      vec2 dd = c - pc; vel += clamp(pv, vec2(-12), vec2(12))*(exp(-dot(dd,dd)/(240.0*k*k))*9.0);
+    }
+    float bed = smoothstep(4.0*k, 0.0, c.y);
+    T = max(T, bed*0.5*fuel(c.x/k, time*speed)*mix(1.0, 0.4, cold));
+    float cn = 0.35 + 1.3*noise3(c.x*0.09/k, c.y*0.09/k - time*1.1*speed, time*0.6);
+    T = max(T - h*(1.6*T*T*T*T + 0.4)*cn/max(height, 0.3)*mix(1.0, 2.0, cold), 0.0);
+    T *= smoothstep(NY - 1.0, NY - 10.0*k, c.y);
+    vel *= exp(-mix(1.4, 0.3, min(T*3.0, 1.0))*h);
+    float s2 = length(vel); vel = s2 > 70.0*k ? vel*(70.0*k/s2) : vel;
+    o = first > 0.5 ? vec4(0) : vec4(vel, me.z*0.9, min(T, 1.4));
+  } else if (turn < 1.5 + JACOBI){
+    float div = 0.5*(R.x - L.x + Up.y - D.y);
+    o = vec4(me.xy, (L.z + R.z + D.z + Up.z - div)*0.25, me.w);
+  } else {
+    vec2 vel = me.xy - vec2(R.z - L.z, Up.z - D.z)*0.5;
+    vel = c.y < 0.5 ? vec2(vel.x, max(vel.y, 0.0)) : vel;
+    o = vec4(vel, me.z, me.w);
+  }
+  outColor = o;
+}`
+const SOOTC = CCOMMON + `
+void main(){
+  vec2 c = floor(gl_FragCoord.xy); float k = NY/112.0;
+  vec4 me = fat(c);
+  float h = min(dt, 0.05)*speed;
+  vec2 q = clamp(c - me.xy*h, vec2(0), vec2(NX-1.001, NY-1.001)); vec2 i = floor(q); vec2 f = q - i;
+  vec2 s = mix(mix(sat(i).xy, sat(i+vec2(1,0)).xy, f.x), mix(sat(i+vec2(0,1)).xy, sat(i+vec2(1,1)).xy, f.x), f.y);
+  float r = min(s.y*smoothstep(0.22, 0.42, me.w)*14.0*h, s.y);
+  float fu = max(s.y - r, 0.0)*exp(-h*2.5);
+  float bed = smoothstep(3.0*k, 0.0, c.y);
+  float puff = smoothstep(0.42, 0.7, noise3(c.x*0.06/k, time*2.2*speed, 9.0));
+  fu = max(fu, bed*fuel(c.x/k, time*speed)*puff*mix(1.0, 0.3, flag(8.0)));
+  float sm = (s.x + r*0.25)*exp(-h*0.45)*smoothstep(NY-1.0, NY-14.0*k, c.y);
+  outColor = vec4(first > 0.5 ? vec2(0) : vec2(clamp(sm, 0.0, 1.0), fu), 0, 1);
+}`
+
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0, 1); }`
+function prog(fs, vs) {
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const r = document.getElementById('r'); r.style.display = 'block'; r.textContent = gl.getShaderInfoLog(sh); throw new Error(gl.getShaderInfoLog(sh)) } return sh }
+  const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs || VS)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr); return pr
+}
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb)
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+function tex(w, h, ifmt, fmt, type, filt, mips) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t)
+  gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : filt)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
+  return { t, fb, w, h }
+}
+const flowA = tex(NX, NY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST), flowB = tex(NX, NY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST)
+const sootA = tex(NX, NY, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR), sootB = tex(NX, NY, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR)
+const BW = Math.max(1, Math.round(W / 4)), BH = Math.max(1, Math.round(H / 4))
+const bloomT = tex(BW, BH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR, true)
+const P = { flow: prog(FLOW), soot: prog(SOOT), bloom: prog(BLOOM), fire: prog(FIRE), pupd: prog(PUPD), pdraw: prog(PFS, PVS), flowc: prog(FLOWC), sootc: prog(SOOTC) }
+const flowCA = tex(CNX, CNY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST), flowCB = tex(CNX, CNY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST)
+const sootCA = tex(CNX, CNY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST), sootCB = tex(CNX, CNY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST)
+let flowC = [flowCA, flowCB], sootC = [sootCA, sootCB]
+const partA = tex(128, 64, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST), partB = tex(128, 64, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST)
+const partHDR = tex(W, H, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR)
+let part = [partA, partB]
+let flow = [flowA, flowB], soot = [sootA, sootB]
+function set(pr, s) {
+  gl.useProgram(pr)
+  const u = (n) => gl.getUniformLocation(pr, n)
+  gl.uniform2f(u('size'), W, H); gl.uniform1f(u('time'), s.time); gl.uniform1f(u('dt'), s.dt); gl.uniform1f(u('first'), s.first)
+  for (const k in U) gl.uniform1f(u(k), U[k])
+  gl.uniform4fv(u('ptr'), s.ptr); gl.uniform4fv(u('pinfo'), s.pinfo)
+  gl.uniform1i(u('flowT'), 0); gl.uniform1i(u('sootT'), 1); gl.uniform1i(u('bloomT'), 2); gl.uniform1i(u('partT'), 3); gl.uniform1i(u('partHDR'), 4); gl.uniform1i(u('combT'), 5)
+  return u
+}
+function bind() {
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flow[0].t)
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, soot[0].t)
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, bloomT.t)
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, part[0].t)
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, partHDR.t)
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, flowC[0].t)
+}
+const clickQ = Q.has('click') ? Q.get('click').split(',').map(Number) : null
+function step(s, drawPicture) {
+  // flow: 18 runs, ping-pong
+  for (let k = 0; k < 2 + JACOBI; k++) {
+    const u = set(P.flow, s); gl.uniform1f(u('turn'), k); bind()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, flow[1].fb); gl.viewport(0, 0, NX, NY); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    flow = [flow[1], flow[0]]
+  }
+  set(P.soot, s); bind(); gl.bindFramebuffer(gl.FRAMEBUFFER, soot[1].fb); gl.viewport(0, 0, NX, NY); gl.drawArrays(gl.TRIANGLES, 0, 3)
+  soot = [soot[1], soot[0]]
+  if (U.tech === 2) {
+    const bindC = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flowC[0].t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sootC[0].t) }
+    for (let k = 0; k < 2 + JACOBI; k++) {
+      const u = set(P.flowc, s); gl.uniform1f(u('turn'), k); bindC()
+      gl.bindFramebuffer(gl.FRAMEBUFFER, flowC[1].fb); gl.viewport(0, 0, CNX, CNY); gl.drawArrays(gl.TRIANGLES, 0, 3)
+      flowC = [flowC[1], flowC[0]]
+    }
+    set(P.sootc, s); bindC(); gl.bindFramebuffer(gl.FRAMEBUFFER, sootC[1].fb); gl.viewport(0, 0, CNX, CNY); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    sootC = [sootC[1], sootC[0]]
+  }
+  if (U.tech === 1 || U.tech === 4) {
+    set(P.pupd, s); bind(); gl.bindFramebuffer(gl.FRAMEBUFFER, part[1].fb); gl.viewport(0, 0, 128, 64); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    part = [part[1], part[0]]
+    if (drawPicture) {
+      set(P.pdraw, s); bind(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, partHDR.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.disableVertexAttribArray(0)
+      gl.drawArrays(gl.POINTS, 0, 128 * 64)
+      gl.enableVertexAttribArray(0); gl.disable(gl.BLEND)
+    }
+  }
+  if (!drawPicture) return
+  { const u = set(P.bloom, s); gl.uniform2f(u('bsize'), BW, BH); bind()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomT.fb); gl.viewport(0, 0, BW, BH)
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindTexture(gl.TEXTURE_2D, bloomT.t); gl.generateMipmap(gl.TEXTURE_2D) }
+  set(P.fire, s); bind(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3)
+}
+function state(frame, t, dt) {
+  let ptr = [0, 0, 0, 0], pinfo = [0, 0, 0, 0]
+  if (clickQ) {
+    const age = (frame - clickQ[2]) * dt
+    if (age >= 0 && age < 1.5) { const x = clickQ[0] / W, y = 1 - clickQ[1] / H; ptr = [x, y, x, y]; pinfo = [age, 1, 1, 0] }
+  }
+  return { time: t, dt, first: frame === 0 ? 1 : 0, ptr, pinfo }
+}
+// ---- Live web version (generated by tools/make-web.ps1; edit fire-preview.html) ----
+// Query: engine=0 tongues | 1 particles | 3 volume | 4 tongues+particles (default)
+//        flame=0 pyre | 1 salamander | 2 phoenix | 3 gas | 4 chemical (+5 muted)
+//        k=120 context in thousands of tokens (the °F reading), fill= its share of the threshold
+//        mode=auto (default, follows the system) | light | dark; gauge=0 hides the gauge; clean=1 hides the caption
+if (Q.has('engine')) U.tech = num('engine', 4)
+const mq = matchMedia('(prefers-color-scheme: light)')
+const baseFlags = U.flags & ~(16 | 64) & ~(Q.get('gauge') === '0' ? 4 : 0)
+const mode = Q.get('mode') || 'auto'
+const applyMode = () => {
+  const light = mode === 'light' || (mode === 'auto' && mq.matches)
+  U.flags = baseFlags + (light ? 16 : 64)
+  document.body.classList.toggle('light', light)
+}
+applyMode(); mq.addEventListener('change', applyMode)
+let tt = num('t0', 0), f = 0, last = performance.now()
+let cur = null, prev = null, inside = 0, pressAt = -9
+const at = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight]
+addEventListener('pointermove', e => { cur = at(e); inside = 1 })
+addEventListener('pointerdown', e => { cur = at(e); inside = 1; pressAt = tt })
+document.documentElement.addEventListener('pointerleave', () => { inside = 0 })
+let resizing; addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => location.reload(), 400) })
+// warm the fire up before the first picture
+for (; f < 90; f++) { tt += 1 / 30; step({ time: tt, dt: 1 / 30, first: f === 0 ? 1 : 0, ptr: [0, 0, 0, 0], pinfo: [9, 0, 0, 0] }, false) }
+const frame = (now) => {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now
+  if (!document.hidden) {
+    tt += dt
+    const c = cur || [0.5, 0.3], p = prev || c
+    const age = tt - pressAt
+    step({ time: tt, dt, first: 0, ptr: [c[0], c[1], p[0], p[1]], pinfo: [age, age < 1.5 ? 1 : 0, inside, 0] }, true)
+    prev = c; f++
+  }
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+<a id="cap" href="https://github.com/MoebiuS451/claude-desktop-fourfiveone">Desktop FourFiveOne · a Claude Code mod · MIT</a>
+<script>if (new URLSearchParams(location.search).get('clean') === '1') document.getElementById('cap').remove()</script>
+</body>
+</html>

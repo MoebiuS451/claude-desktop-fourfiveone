@@ -1,69 +1,137 @@
 # Desktop FourFiveOne
 
+[![Licence : MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
+[![Mod Claude Code](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![Version](https://img.shields.io/badge/version-0.1.8-blue.svg)](.claude-plugin/plugin.json)
+[![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#installation)
+[![Clair + sombre](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#clair-et-sombre)
+
 *Un feu le long du bas de l'app Claude desktop, d'après Fahrenheit 451.* Un mod Claude Code.
 
-[English](README.md) (fait foi)
+[English](README.md) (fait foi) | Français
 
 ![Quatre vues : le fil sombre midnight au-dessus du feu ; le fil clair vellum sur une page roussie en bas ; moteur tongues+particles ; moteur volume](docs/preview.png?v=2026-12-01b)
 
 ![Le feu en mouvement](docs/preview-animated.gif?v=2026-12-01b)
 
+**L'essayer dans un navigateur** : [web-version/index.html](web-version/index.html) fait tourner le même shader en direct dans une page, avec le pointeur, en suivant le mode clair ou sombre du système ([ouvrir directement](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html)).
+
 ## Ce qu'il fait
 
-- **Un feu simulé, pas une boucle.** À chaque image, le GPU fait avancer un petit fluide (vitesse, pression, chaleur) : poussée d'Archimède, turbulence en bruit rotationnel, confinement de vorticité, seize itérations de Jacobi sur la pression et une projection qui garde l'écoulement sans divergence. Les langues de flamme sont un bruit déformé qui monte dans cet écoulement : la simulation apporte les rafales, les embrasements et le souffle du pointeur, le bruit les fines langues.
-- **Une lumière de feu.** Couleur de corps noir en haute dynamique, tone mapping filmique : racines blanches, corps orange, pointes rouges. Deux couches (une plus lente et plus floue derrière), un bloom calculé sur les flammes elles-mêmes, des braises qui montent en courtes traînées, une fumée portée par le même écoulement, l'air qui tremble au-dessus.
-- **Le mode de l'app, suivi.** En sombre, une nuit noir bleuté. En clair, une page dont le bord inférieur est carbonisé et roussi, les mêmes flammes le long. Pas de négatif : les couleurs des flammes restent identiques dans les deux modes.
+- **Un feu simulé, pas une boucle.** À chaque image, le GPU fait avancer un petit fluide (vitesse, pression, chaleur) : poussée d'Archimède, turbulence, confinement de vorticité, seize itérations de Jacobi et une projection sans divergence. Des langues de flamme nettes montent dans cet écoulement, au-dessus d'un corps plus doux fait de milliers de volutes qu'il transporte.
+- **Une lumière de feu.** Corps noir en haute dynamique, tone mapping filmique, bloom calculé sur les flammes, braises qui montent, fumée portée par le même écoulement, air qui tremble.
+- **Le mode clair ou sombre de l'app, suivi** (voir [Clair et sombre](#clair-et-sombre)).
 - **Trois chartes par mode** pour le fil au-dessus du feu, avec un verre à transparence réglable.
-- **La jauge de contexte, en degrés Fahrenheit.** 451 °F correspond au seuil de relance du fil. Un halo de chaleur derrière le feu passe du rouge sombre au blanc incandescent, un front de brûlure avance le long du bord inférieur, et une petite lecture en bas à droite donne la température. Au-delà de 451, le halo respire et tout le bord brûle.
-- **Cache froid.** Après une heure sans requête (la durée de vie du cache), le feu couve sous la braise et la fumée ; la requête suivante le ranime.
+- **La jauge de contexte, en degrés Fahrenheit.** La lecture en bas à droite est le contexte du fil en milliers de tokens : 231K de contexte s'affichent **231 °F**. Un halo de chaleur passe du rouge sombre au blanc et un front de brûlure avance le long du bord inférieur à mesure que le contexte approche du seuil de relance du fil (Opus ~250K, Sonnet ~200K, Haiku 70 % de la fenêtre) ; au-delà, le halo respire et tout le bord brûle.
+- **Cache froid.** Après une heure sans requête (durée de vie du cache), le feu couve sous la braise et la fumée ; la requête suivante le ranime.
 - **Le pointeur.** Le déplacer remue l'air et couche les flammes ; un clic jette une page au feu, qui s'embrase.
+
+## Le fil au-dessus du feu
+
+Maquettes du fil dans chaque charte, sur un vrai rendu du feu (la mise en page de l'app diffère dans le détail) :
+
+![Les trois chartes sombres (midnight, kerosene, salamander) et les trois claires (vellum, newsprint, foolscap)](docs/mockup-palettes.png?v=2026-12-01c)
+
+Les quatre réglages du verre, de `transparent` à `frosted`, en sombre (midnight) et en clair (vellum) :
+
+![Le verre derrière le fil : transparent, clear, normal, frosted, en sombre et en clair](docs/mockup-glass.png?v=2026-12-01c)
 
 ## Installation
 
-Le plugin s'appelle `desktop-fourfiveone` ; sa marketplace est ce dépôt, `MoebiuS451/claude-desktop-fourfiveone`. Choisir la procédure selon l'endroit où tourne Claude Code.
+Prérequis : Claude Code, par l'app Claude desktop ou en ligne de commande. Le dépôt est public : aucun compte GitHub n'est nécessaire. Le plugin s'appelle `desktop-fourfiveone` ; sa marketplace est ce dépôt, `MoebiuS451/claude-desktop-fourfiveone`.
 
 ### Dans l'app Claude desktop (onglet Code)
 
-`/plugin` ne fonctionne pas dans la zone de saisie de l'app desktop : passer par ses menus.
+`/plugin` ne fonctionne pas dans la zone de saisie de l'app : passer par ses menus.
 
 1. Cliquer sur **+** à côté de la zone de saisie, puis **Plugins**.
 2. Choisir **Add marketplace** et saisir `MoebiuS451/claude-desktop-fourfiveone`.
 3. Choisir **Add plugin**, puis **desktop-fourfiveone**, et accepter la portée utilisateur (*user scope*).
-4. Ouvrir un nouveau fil : un fil garde les plugins de son démarrage.
+4. Quitter entièrement l'app (icône de la zone de notification comprise) et la rouvrir : chaque fil garde la version du plugin de son démarrage.
 
-### Dans Claude Code en terminal
+### Dans un terminal (PowerShell, ou un shell sous macOS ou Linux)
 
-Soit une seule ligne, qui ajoute la marketplace et installe le plugin :
-
-```
-/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone
-```
-
-soit la même chose en deux temps. **Envoyer les commandes une par une** : attendre la fin de la première (répondre `y` à *Add marketplace?*) avant d'envoyer la seconde. Collées ensemble, la seconde ligne n'est pas exécutée.
+1. Ajouter la marketplace :
 
 ```
-/plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+claude plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+```
+
+2. Installer le plugin (portée utilisateur) :
+
+```
+claude plugin install desktop-fourfiveone@desktop-fourfiveone
+```
+
+3. Vérifier :
+
+```
+claude plugin list
+```
+
+Attendu : `desktop-fourfiveone@desktop-fourfiveone`, `Scope: user`, `Status: enabled`.
+
+4. Quitter entièrement l'app Claude et la rouvrir, ou ouvrir une nouvelle session en terminal.
+
+Installé en portée utilisateur depuis un terminal, le mod se charge aussi dans les fils de l'app desktop.
+
+**Dans une session Claude Code en terminal**, la même chose en une ligne : `/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`. Avec les deux commandes `/plugin` (`/plugin marketplace add …`, puis `/plugin install …`), les envoyer **une par une** : attendre la fin de la première (répondre `y` à *Add marketplace?*) ; collées ensemble, la seconde ligne n'est pas exécutée.
+
+Un seul mod de fond actif à la fois : désactiver tout autre thème de fond.
+
+### Mise à jour
+
+```
+claude plugin marketplace update desktop-fourfiveone
 ```
 
 ```
-/plugin install desktop-fourfiveone@desktop-fourfiveone
+claude plugin update desktop-fourfiveone@desktop-fourfiveone
 ```
 
-Depuis un shell, hors de Claude Code : `claude plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`.
+Puis redémarrer l'app. Le bouton **Update** de la page du plugin dans l'app compare à la copie locale de la marketplace, pas à GitHub : il reste grisé tant que la première commande n'a pas tourné.
 
-Installé en portée utilisateur depuis un terminal, le mod se charge aussi dans les fils de l'app desktop. Ouvrir ensuite un nouveau fil, et garder un seul mod de fond actif à la fois (désactiver tout autre thème de fond).
+### Mises à jour automatiques
 
-## Tout essayer tout de suite
+Pour une marketplace tierce, elles sont coupées par défaut. Pour les activer, fusionner dans `~/.claude/settings.json` (`%USERPROFILE%\.claude\settings.json` sous Windows) :
 
-`/desktop-fourfiveone` liste les réglages et leurs valeurs ; `/desktop-fourfiveone engine particles`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone mode light`… les changent aussitôt (gardés jusqu'à `/desktop-fourfiveone reset`). `/desktop-fourfiveone cold on` et `/desktop-fourfiveone fill 1.05` montrent le cache froid et la jauge au-delà de 451 °F pour la session. Utile quand le mod est chargé pour une session seulement : l'app n'affiche alors pas de page de réglages.
+```json
+{
+  "env": { "FORCE_AUTOUPDATE_PLUGINS": "1" },
+  "extraKnownMarketplaces": {
+    "desktop-fourfiveone": {
+      "source": { "source": "github", "repo": "MoebiuS451/claude-desktop-fourfiveone" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
+`FORCE_AUTOUPDATE_PLUGINS` est nécessaire avec l'app desktop, qui lance Claude Code mises à jour coupées.
+
+### Désinstallation
+
+```
+claude plugin uninstall desktop-fourfiveone@desktop-fourfiveone
+```
 
 ## Réglages
 
-Voir le tableau du [README anglais](README.md#settings) : palettes `midnight`/`kerosene`/`salamander` (sombre) et `vellum`/`newsprint`/`foolscap` (clair), mode `auto`, moteur de flammes `tongues+particles` (défaut)/`tongues`/`particles`/`volume`, couleurs de flammes `pyre`/`salamander`/`phoenix`/`gas`/`chemical`, intensité `muted`, hauteur `low` à `towering`, allure, bloom, luminosité, verre, jauge, braises, air chaud, effets du pointeur.
+Deux façons de les changer :
+
+1. **La boîte de dialogue des réglages.** App desktop : **+** à côté de la zone de saisie, **Plugins**, puis **desktop-fourfiveone** et ses réglages ; enregistrer, puis ouvrir un nouveau fil. Session en terminal : `/plugin`, **Installed**, **desktop-fourfiveone**, **Configure**. Depuis un shell : `claude plugin configure desktop-fourfiveone@desktop-fourfiveone`. Ces réglages sont gardés par Claude Code et valent pour chaque nouveau fil.
+2. **La commande, en direct.** Dans n'importe quel fil, `/desktop-fourfiveone` liste les réglages et leurs valeurs ; `/desktop-fourfiveone <réglage> <valeur>` en change un aussitôt, par exemple `/desktop-fourfiveone engine volume`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone veil frosted`. Le changement est gardé par le mod d'un fil à l'autre et prime sur la boîte de dialogue jusqu'à `/desktop-fourfiveone reset`. Deux aperçus valent pour le fil seulement : `/desktop-fourfiveone cold on` (cache froid) et `/desktop-fourfiveone fill 1.05` (jauge au-delà du seuil). La commande marche aussi là où l'app n'affiche pas de page de réglages, comme un mod chargé pour une seule session.
+
+Le tableau complet des réglages (nom de commande, valeurs, défauts) est dans le [README anglais](README.md#settings).
+
+### Clair et sombre
+
+Avec `mode` sur **auto** (défaut), le mod suit le mode clair ou sombre choisi dans l'app sans jamais en imposer un : en sombre, une nuit noir bleuté ; en clair, une page dont le bord inférieur est carbonisé et roussi, les mêmes flammes le long. Chaque mode a ses trois chartes, choisies séparément (`night`, `paper`). `dark` ou `light` force un mode quel que soit celui de l'app.
 
 ## Fonctionnement
 
-`hooks/fire-shader.ts` est écrit dans le langage de shader de l'app et contrôlé par `claude plugin validate`. Le mod lit la date de modification du transcript de session (jamais son contenu) et ne fait ni appel réseau, ni lancement de processus, ni écriture de fichier. Les GPU faibles et le mode Réduire les animations affichent une image vectorielle fixe.
+`hooks/fire-shader.ts` est écrit dans le langage de shader de l'app et contrôlé par `claude plugin validate`. Le mod lit la date de modification du transcript de session (jamais son contenu) et ne fait ni appel réseau, ni lancement de processus, ni écriture de fichier. Les GPU faibles et le mode Réduire les animations affichent une image vectorielle fixe. Détail technique et outils dans le [README anglais](README.md#how-it-works).
 
 ## Les quatre moteurs de flammes
 
@@ -71,4 +139,13 @@ Voir le tableau du [README anglais](README.md#settings) : palettes `midnight`/`k
 
 ## Crédits et licence
 
-MIT, voir [LICENSE](LICENSE). Aucune image, aucun texte ni aucune police du roman ou de ses adaptations ; le titre est un nombre.
+- Auteur : **Olivier BERTHIER Msc** ([MoebiuS451](https://github.com/MoebiuS451)).
+- Code : MIT, © Olivier BERTHIER Msc 2026. Voir [LICENSE](LICENSE).
+- Aucune image, aucun texte ni aucune police du roman ou de ses adaptations ; le titre est un nombre.
+
+## Liens
+
+- Dépôt : [MoebiuS451/claude-desktop-fourfiveone](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
+- Version web en direct : [web-version/index.html](web-version/index.html)
+- Autres thèmes Claude desktop du même auteur : [claude-desktop-event-horizon](https://github.com/MoebiuS451/claude-desktop-event-horizon), [claude-desktop-blue-marble](https://github.com/MoebiuS451/claude-desktop-blue-marble), [claude-desktop-matrix-rain](https://github.com/MoebiuS451/claude-desktop-matrix-rain)
+- Claude Code : [plugins](https://code.claude.com/docs/en/plugins), [marketplaces de plugins](https://code.claude.com/docs/en/plugin-marketplaces), [découvrir des plugins](https://code.claude.com/docs/en/discover-plugins)

@@ -228,10 +228,17 @@ export const register: Register = (on, options) => {
   // Context against the relaunch threshold: 0 to 1 (451 °F), then up to 1.2 past
   // it. No figure before the first reply or right after a compaction: 0.
   let fill = 0
+  // The reading shows the context itself, in thousands of tokens (231K reads 231 °F);
+  // `at` is the last threshold, to turn a previewed fill into tokens
+  let kilo = 0
+  let at = 250_000
   const measure = async (model: () => Promise<string>, ctx: { tokens?: number; window: number }): Promise<boolean> => {
-    const next = ctx.tokens === undefined ? 0 : Math.min(ctx.tokens / relaunchAt(await model(), ctx.window), 1.2)
-    const moved = Math.abs(next - fill) > 0.002
+    at = relaunchAt(await model(), ctx.window)
+    const next = ctx.tokens === undefined ? 0 : Math.min(ctx.tokens / at, 1.2)
+    const k = ctx.tokens === undefined ? 0 : Math.min(Math.round(ctx.tokens / 1000), 999)
+    const moved = Math.abs(next - fill) > 0.002 || k !== kilo
     fill = next
+    kilo = k
     return moved
   }
   {
@@ -433,7 +440,7 @@ export const register: Register = (on, options) => {
     const show = () =>
       Object.entries(CHOICES)
         .map(([k, vs]) => `${k}: ${opt(k) === true ? 'on' : opt(k) === false ? 'off' : String(opt(k) ?? '(default)')}  [${vs.join(', ')}]`)
-        .concat([`cold: ${coldForce === undefined ? 'auto' : coldForce ? 'on' : 'off'}  [auto, on, off]`, `fill: ${fillForce ?? 'auto'}  [auto, 0 to 1.2; 1 = 451 °F]`])
+        .concat([`cold: ${coldForce === undefined ? 'auto' : coldForce ? 'on' : 'off'}  [auto, on, off]`, `fill: ${fillForce ?? 'auto'}  [auto, 0 to 1.2; 1 = the relaunch threshold]`])
         .join('\n')
     let text: string
     if (key === '') {
@@ -449,7 +456,7 @@ export const register: Register = (on, options) => {
     } else if (key === 'fill') {
       const n = Number(value)
       fillForce = value === 'auto' || value === '' || !Number.isFinite(n) ? undefined : Math.min(Math.max(n, 0), 1.2)
-      text = fillForce === undefined ? 'Context gauge: live.' : `Context gauge at ${Math.round(fillForce * 451)} °F.`
+      text = fillForce === undefined ? 'Context gauge: live.' : `Context gauge at ${Math.round(fillForce * 100)}% of the threshold, read as ${Math.round((fillForce * at) / 1000)} °F.`
     } else if (CHOICES[key]?.includes(value)) {
       tune = { ...tune, [key]: value }
       text = `${key}: ${value}.`
@@ -475,7 +482,7 @@ export const register: Register = (on, options) => {
     // The shader draws the whole scene; the still picture shows alone under Reduce
     // Motion, on an app without shaders, or when the shader is refused.
     return (
-      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, flags: tuning.flags + (coldForce ?? cold) * 8 }}>
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, tech: tuning.tech + 4 * (fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999)), flags: tuning.flags + (coldForce ?? cold) * 8 }}>
         <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
       </Shader>
     )

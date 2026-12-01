@@ -1,26 +1,45 @@
 # Desktop FourFiveOne
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
+[![Claude Code mod](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![Version](https://img.shields.io/badge/version-0.1.8-blue.svg)](.claude-plugin/plugin.json)
+[![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#install)
+[![Light + dark](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#light-and-dark)
+
 *A fire along the bottom of the Claude desktop app, after Fahrenheit 451.* A Claude Code mod.
 
-[Français](README.fr.md)
+English | [Français](README.fr.md)
 
 ![Four views: the dark midnight thread over the fire; the light vellum thread over a page scorched along its lower edge; the tongues+particles engine; the volume engine](docs/preview.png?v=2026-12-01b)
 
 ![The fire in motion](docs/preview-animated.gif?v=2026-12-01b)
 
+**Try it in a browser**: [web-version/index.html](web-version/index.html) runs the same shader live in a page, with the pointer, following your system's light or dark mode ([open it directly](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html)).
+
 ## What it does
 
-- **A simulated fire, not a loop.** Every frame the GPU advances a small fluid: velocity, pressure and heat, with buoyancy, curl-noise turbulence and vorticity confinement, sixteen Jacobi iterations of the pressure and a projection that keeps the flow divergence-free. The flame tongues themselves are domain-warped noise rising through that flow: the simulation brings the gusts, the flare-ups and the pointer's wind, the noise the fine licks of flame.
-- **Light that reads as fire.** Black-body color in high dynamic range with a filmic tone map: white-hot roots, orange bodies, red tips. Two layers (a slower, softer one behind), a bloom computed from the flames themselves, rising embers drawn as short streaks, smoke carried on the same flow, heat haze above the flames.
-- **The app's mode, followed.** Dark mode is a blue-black night. Light mode is a page, its lower edge charred and toasted, the same flames burning along it. No negative: the flame colors stay the same in both modes.
+- **A simulated fire, not a loop.** Every frame the GPU advances a small fluid: velocity, pressure and heat, with buoyancy, curl-noise turbulence and vorticity confinement, sixteen Jacobi iterations of the pressure and a projection that keeps the flow divergence-free. Sharp tongues of flame rise through that flow over a softer body of thousands of wisps it carries.
+- **Light that reads as fire.** Black-body color in high dynamic range with a filmic tone map: white-hot roots, orange bodies, red tips. A bloom computed from the flames themselves, rising embers, smoke carried on the same flow, heat haze above the flames.
+- **The app's light or dark mode, followed** (see [Light and dark](#light-and-dark)).
 - **Three palettes per mode** for the conversation above the fire, with a glass of adjustable transparency.
-- **The context gauge, in degrees Fahrenheit.** 451 °F is the thread's relaunch threshold. A heat halo behind the fire runs from dull red to white heat; a burn front creeps along the bottom edge; a small reading at the bottom right gives the temperature. Past 451 the halo breathes and the whole edge burns.
+- **The context gauge, in degrees Fahrenheit.** The reading at the bottom right is the thread's context in thousands of tokens: 231K of context reads **231 °F**. A heat halo behind the fire runs from dull red to white heat and a burn front creeps along the bottom edge as the context nears the thread's relaunch threshold (Opus ~250K, Sonnet ~200K, Haiku 70% of the window); past it the halo breathes and the whole edge burns.
 - **Cold cache.** After an hour without a request (the prompt cache's lifetime) the fire banks down to embers and smoke; the next request rekindles it.
 - **The pointer.** Moving it stirs the air and bends the flames; a click drops a page into the fire, which flares up.
 
+## The conversation over the fire
+
+Mockups of the thread in each palette, over a real render of the fire (the app's own layout differs in detail):
+
+![The three dark palettes (midnight, kerosene, salamander) and the three light ones (vellum, newsprint, foolscap)](docs/mockup-palettes.png?v=2026-12-01c)
+
+The four glass settings, from `transparent` to `frosted`, in dark (midnight) and light (vellum):
+
+![The glass behind the conversation: transparent, clear, normal, frosted, in dark and light](docs/mockup-glass.png?v=2026-12-01c)
+
 ## Install
 
-The plugin is named `desktop-fourfiveone`; its marketplace is this repository, `MoebiuS451/claude-desktop-fourfiveone`. Pick the way that matches where you run Claude Code.
+Requirements: Claude Code, through the Claude desktop app or the CLI. The repository is public: no GitHub account is needed. The plugin is named `desktop-fourfiveone`; its marketplace is this repository, `MoebiuS451/claude-desktop-fourfiveone`.
 
 ### In the Claude desktop app (Code tab)
 
@@ -29,61 +48,110 @@ The plugin is named `desktop-fourfiveone`; its marketplace is this repository, `
 1. Click **+** next to the prompt box, then **Plugins**.
 2. Choose **Add marketplace** and enter `MoebiuS451/claude-desktop-fourfiveone`.
 3. Choose **Add plugin**, then **desktop-fourfiveone**, and accept the user scope.
-4. Start a new thread: a thread keeps the plugins it started with.
+4. Quit the app completely (including its notification-area icon) and reopen it: each thread keeps the plugin version it started with.
 
-### In Claude Code in a terminal
+### In a terminal (PowerShell, or a shell on macOS or Linux)
 
-Either one line, which adds the marketplace and installs the plugin:
-
-```
-/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone
-```
-
-or the same in two steps. **Send them one at a time**: wait for the first to finish (answer `y` to *Add marketplace?*) before sending the second. Pasted together, the second line is not run.
+1. Add the marketplace:
 
 ```
-/plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+claude plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+```
+
+2. Install the plugin (user scope):
+
+```
+claude plugin install desktop-fourfiveone@desktop-fourfiveone
+```
+
+3. Check:
+
+```
+claude plugin list
+```
+
+Expected: `desktop-fourfiveone@desktop-fourfiveone`, `Scope: user`, `Status: enabled`.
+
+4. Quit the Claude app completely and reopen it, or start a new terminal session.
+
+Installed at the user scope from a terminal, the mod also loads in the desktop app's threads.
+
+**Inside a Claude Code terminal session**, the same in one line: `/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`. If you use the two `/plugin` commands instead (`/plugin marketplace add …`, then `/plugin install …`), send them **one at a time**: wait for the first to finish (answer `y` to *Add marketplace?*); pasted together, the second line is not run.
+
+Use one background mod at a time: turn off any other background theme.
+
+### Update
+
+```
+claude plugin marketplace update desktop-fourfiveone
 ```
 
 ```
-/plugin install desktop-fourfiveone@desktop-fourfiveone
+claude plugin update desktop-fourfiveone@desktop-fourfiveone
 ```
 
-From a shell, outside Claude Code: `claude plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`.
+Then restart the app. The **Update** button on the plugin's page in the desktop app compares with the local copy of the marketplace, not with GitHub: it stays greyed out until the first command above has run.
 
-Installed at the user scope from a terminal, the mod also loads in the desktop app's threads. Start a new thread afterwards, and use one background mod at a time (turn off any other background theme).
+### Automatic updates
 
-## Try every look now
+For a third-party marketplace, automatic updates are off by default. To turn them on, merge into `~/.claude/settings.json` (`%USERPROFILE%\.claude\settings.json` on Windows):
 
-`/desktop-fourfiveone` lists the settings and their values; `/desktop-fourfiveone engine particles`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone mode light`… change them at once (kept until `/desktop-fourfiveone reset`). `/desktop-fourfiveone cold on` and `/desktop-fourfiveone fill 1.05` preview the cold cache and the gauge past 451 °F for this session. Useful when the mod is loaded for a session only, where the app shows no settings page.
+```json
+{
+  "env": { "FORCE_AUTOUPDATE_PLUGINS": "1" },
+  "extraKnownMarketplaces": {
+    "desktop-fourfiveone": {
+      "source": { "source": "github", "repo": "MoebiuS451/claude-desktop-fourfiveone" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
+`FORCE_AUTOUPDATE_PLUGINS` is needed with the desktop app, which starts Claude Code with auto-updates off.
+
+### Uninstall
+
+```
+claude plugin uninstall desktop-fourfiveone@desktop-fourfiveone
+```
 
 ## Settings
 
-| Setting | Values (default in bold) | What it does |
+Two ways to change them:
+
+1. **The settings dialog.** Desktop app: click **+** next to the prompt box, **Plugins**, then **desktop-fourfiveone** and its settings; save, then start a new thread. Terminal session: `/plugin`, **Installed**, **desktop-fourfiveone**, **Configure**. From a shell: `claude plugin configure desktop-fourfiveone@desktop-fourfiveone`. These are kept by Claude Code and apply to every new thread.
+2. **The command, live.** In any thread, `/desktop-fourfiveone` lists the settings and their current values; `/desktop-fourfiveone <setting> <value>` changes one at once, for example `/desktop-fourfiveone engine volume`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone veil frosted`. The change is kept by the mod across threads and overrides the dialog until `/desktop-fourfiveone reset`. Two previews last for the thread only: `/desktop-fourfiveone cold on` (the cold cache) and `/desktop-fourfiveone fill 1.05` (the gauge past the threshold). The command also works where the app shows no settings page, such as a mod loaded for one session.
+
+| Setting (command name) | Values (default in bold) | What it does |
 | :-- | :-- | :-- |
-| Dark palette | **midnight**, kerosene, salamander | The conversation in dark mode. midnight: cool ivory text, ember-orange accent. kerosene: graphite-blue, brass accent. salamander: navy-black, vermilion accent. |
-| Light palette | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
-| Light or dark | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
-| Flame colors | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
-| Flame engine | **tongues+particles**, tongues, particles, volume | tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps carried by the air, a denser wall of fire. volume: a slab of fire traced in depth, softer. tongues+particles: the sharp tongues over a softer body of wisps. |
-| Intensity | **normal**, muted | muted: softer, dimmer, slower flames. |
-| Flame height | low, **medium**, high, towering | How high the flames reach; towering is half the window. |
-| Pace | slow, **normal**, fast | How fast the fire moves. |
-| Glow | soft, **normal**, strong | The bloom round the flames. |
-| Brightness | dim, **normal**, bright | Overall brightness of the fire. |
-| Glass | transparent, **clear**, normal, frosted | How much the glass dims the scene behind the conversation. |
-| Context gauge | **on** | Halo, burn front and °F reading (Opus ~250K, Sonnet ~200K, Haiku 70% of the window = 451 °F). |
-| Embers | **on** | Rising sparks. |
-| Heat haze | **on** | The air above the flames trembles. |
-| Pointer effects | **on** | Wind from the pointer, a page dropped in on click. |
+| Dark palette (`night`) | **midnight**, kerosene, salamander | The conversation in dark mode. midnight: cool ivory text, ember-orange accent. kerosene: graphite-blue, brass accent. salamander: navy-black, vermilion accent. |
+| Light palette (`paper`) | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
+| Light or dark (`mode`) | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
+| Flame colors (`flames`) | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
+| Flame engine (`engine`) | **tongues+particles**, tongues, particles, volume | tongues+particles: sharp tongues over a softer body of wisps. tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps, a denser wall of fire. volume: a slab of fire traced in depth, softer. |
+| Intensity (`intensity`) | **normal**, muted | muted: softer, dimmer, slower flames. |
+| Flame height (`height`) | low, **medium**, high, towering | How high the flames reach; towering is half the window. |
+| Pace (`pace`) | slow, **normal**, fast | How fast the fire moves. |
+| Glow (`glow`) | soft, **normal**, strong | The bloom round the flames. |
+| Brightness (`brightness`) | dim, **normal**, bright | Overall brightness of the fire. |
+| Glass (`veil`) | transparent, **clear**, normal, frosted | How much the glass dims the scene behind the conversation (see the mockups above). |
+| Context gauge (`gauge`) | **on**, off | Halo, burn front and the reading in °F (thousands of tokens). |
+| Embers (`embers`) | **on**, off | Rising sparks. |
+| Heat haze (`haze`) | **on**, off | The air above the flames trembles. |
+| Pointer effects (`pointer`) | **on**, off | Wind from the pointer, a page dropped in on click. |
+
+### Light and dark
+
+With `mode` at **auto** (the default) the mod follows the light or dark mode chosen in the app and never imposes one: dark mode is a blue-black night, light mode a page whose lower edge is charred and toasted, the same flames burning along it. Each mode has its own three palettes, chosen separately (`night`, `paper`). `dark` or `light` forces one mode whatever the app shows.
 
 ## How it works
 
-`hooks/fire-shader.ts` is written in the app's shader language and checked by `claude plugin validate`: a float texture of 224 × 112 cells runs 18 times a frame (advection and forces, 16 pressure iterations, projection), a second one carries the smoke, a quarter-resolution mipmapped buffer gives the bloom, and the picture composes it all. Weak GPUs show a still vector picture instead (`hooks/scene.ts`), as does Reduce Motion. The shader learns the app's light or dark mode by reading a corner of that picture, whose ground follows the mode.
+`hooks/fire-shader.ts` is written in the app's shader language and checked by `claude plugin validate`: a float texture of 224 × 112 cells runs 18 times a frame (advection and forces, 16 pressure iterations, projection), a second one carries the smoke, a particle buffer feeds the wisps, a quarter-resolution mipmapped buffer gives the bloom, and the picture composes it all. Weak GPUs show a still vector picture instead (`hooks/scene.ts`), as does Reduce Motion. The shader learns the app's light or dark mode by reading a corner of that picture, whose ground follows the mode.
 
 `hooks/register.tsx` builds the theme with `makeColors`, measures the context against the relaunch threshold, and keeps the time of the last request per session in the mod's store to show the cold cache. It reads the modification time of the session transcript (never its content), and makes no network call, runs no process, writes no file.
 
-`tools/fire-preview.html` is a WebGL2 copy of the shader (`tech=0` tongues, `1` particles, `2` combustion study, `3` volume, `4` tongues + particles; `compare.ps1` renders them side by side) for renders outside the app (`fire-shoot.ps1`, `compose.py`, `gif-frames.ps1`).
+`tools/fire-preview.html` is a WebGL2 copy of the shader (`tech=0` tongues, `1` particles, `2` combustion study, `3` volume, `4` tongues + particles, `k=` the °F reading) for renders outside the app: `fire-shoot.ps1`, `compare.ps1`, `gif-frames.ps1`, `compose.py`; `mockups.ps1` renders the mockups above; `make-web.ps1` builds `web-version/index.html` from it.
 
 ## The four flame engines
 
@@ -91,4 +159,13 @@ Installed at the user scope from a terminal, the mod also loads in the desktop a
 
 ## Credits and licence
 
-MIT, see [LICENSE](LICENSE). No image, text or font from the novel or its adaptations is used; the title is a number.
+- Author: **Olivier BERTHIER Msc** ([MoebiuS451](https://github.com/MoebiuS451)).
+- Code: MIT, © Olivier BERTHIER Msc 2026. See [LICENSE](LICENSE).
+- No image, text or font from the novel or its adaptations is used; the title is a number.
+
+## Links
+
+- Repository: [MoebiuS451/claude-desktop-fourfiveone](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
+- Live web version: [web-version/index.html](web-version/index.html)
+- Other Claude desktop themes by the same author: [claude-desktop-event-horizon](https://github.com/MoebiuS451/claude-desktop-event-horizon), [claude-desktop-blue-marble](https://github.com/MoebiuS451/claude-desktop-blue-marble), [claude-desktop-matrix-rain](https://github.com/MoebiuS451/claude-desktop-matrix-rain)
+- Claude Code: [plugins](https://code.claude.com/docs/en/plugins), [plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces), [discover plugins](https://code.claude.com/docs/en/discover-plugins)
