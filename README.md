@@ -35,7 +35,7 @@ Restart the app (a thread keeps the version it started with). Use one background
 | Light palette | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
 | Light or dark | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
 | Flame colors | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
-| Flame engine | **tongues**, particles, volume | tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps carried by the air, a denser wall of fire. volume: a slab of fire traced in depth, softer. |
+| Flame engine | **tongues**, particles, volume, tongues+particles | tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps carried by the air, a denser wall of fire. volume: a slab of fire traced in depth, softer. tongues+particles: the sharp tongues over a softer body of wisps. |
 | Intensity | **normal**, muted | muted: softer, dimmer, slower flames. |
 | Flame height | low, **medium**, high, towering | How high the flames reach; towering is half the window. |
 | Pace | slow, **normal**, fast | How fast the fire moves. |
