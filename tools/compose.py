@@ -79,13 +79,24 @@ def composite():
     out = Image.new('RGB', (1280, 720))
     out.paste(tile('t-dark', NIGHT, 'Dark · midnight'), (0, 0))
     out.paste(tile('t-light', PAPER, 'Light · vellum', dark=False), (640, 0))
-    out.paste(tile('t-sal', None, 'Salamander, towering, past 451 °F'), (0, 360))
-    out.paste(tile('t-cold', None, 'Cold cache: the fire banked'), (640, 360))
+    out.paste(tile('e-ab', None, 'Engine: tongues+particles'), (0, 360))
+    out.paste(tile('e-d', None, 'Engine: volume'), (640, 360))
     d = ImageDraw.Draw(out)
     d.line((640, 0, 640, 720), fill=(0, 0, 0), width=2)
     d.line((0, 360, 1280, 360), fill=(0, 0, 0), width=2)
     DOCS.mkdir(exist_ok=True)
     out.save(DOCS / 'preview.png', optimize=True)
+
+
+def engines():
+    out = Image.new('RGB', (1280, 720))
+    for (name, cap), xy in zip([('e-a', 'tongues (default)'), ('e-b', 'particles'), ('e-ab', 'tongues+particles'), ('e-d', 'volume')],
+                               [(0, 0), (640, 0), (0, 360), (640, 360)]):
+        out.paste(tile(name, None, 'Engine: ' + cap), xy)
+    d = ImageDraw.Draw(out)
+    d.line((640, 0, 640, 720), fill=(0, 0, 0), width=2)
+    d.line((0, 360, 1280, 360), fill=(0, 0, 0), width=2)
+    out.save(DOCS / 'engines.png', optimize=True)
 
 
 def banner():
@@ -107,6 +118,7 @@ def banner():
 
 if __name__ == '__main__':
     composite()
+    engines()
     banner()
-    for f in ('preview.png', 'social-preview.png'):
+    for f in ('preview.png', 'engines.png', 'social-preview.png'):
         print(f, (DOCS / f).stat().st_size)

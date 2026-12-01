@@ -4,9 +4,11 @@
 
 [Français](README.fr.md)
 
-![Four views: the dark midnight thread over the fire; the light vellum thread over a page scorched along its lower edge; salamander flames at towering height past the 451 °F threshold; the cold cache, the fire banked down to embers](docs/preview.png?v=2026-12-01)
+![Four views: the dark midnight thread over the fire; the light vellum thread over a page scorched along its lower edge; the tongues+particles engine; the volume engine](docs/preview.png?v=2026-12-01b)
 
-![The default fire in motion](docs/preview-animated.gif?v=2026-12-01)
+![The default fire in motion](docs/preview-animated.gif?v=2026-12-01b)
+
+![The four flame engines at the same moment: tongues, particles, tongues+particles, volume](docs/engines.png?v=2026-12-01b)
 
 ## What it does
 
@@ -26,6 +28,10 @@
 ```
 
 Restart the app (a thread keeps the version it started with). Use one background mod at a time.
+
+## Try every look now
+
+`/fourfiveone` lists the settings and their values; `/fourfiveone engine particles`, `/fourfiveone night kerosene`, `/fourfiveone mode light`… change them at once (kept until `/fourfiveone reset`). `/fourfiveone cold on` and `/fourfiveone fill 1.05` preview the cold cache and the gauge past 451 °F for this session. Useful when the mod is loaded for a session only, where the app shows no settings page.
 
 ## Settings
 

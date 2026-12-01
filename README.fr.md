@@ -4,9 +4,11 @@
 
 [English](README.md) (fait foi)
 
-![Quatre vues : le fil sombre midnight au-dessus du feu ; le fil clair vellum sur une page roussie en bas ; flammes salamander très hautes au-delà du seuil de 451 °F ; le cache froid, feu couvant sous la braise](docs/preview.png?v=2026-12-01)
+![Quatre vues : le fil sombre midnight au-dessus du feu ; le fil clair vellum sur une page roussie en bas ; moteur tongues+particles ; moteur volume](docs/preview.png?v=2026-12-01b)
 
-![Le feu par défaut en mouvement](docs/preview-animated.gif?v=2026-12-01)
+![Le feu par défaut en mouvement](docs/preview-animated.gif?v=2026-12-01b)
+
+![Les quatre moteurs de flammes au même instant](docs/engines.png?v=2026-12-01b)
 
 ## Ce qu'il fait
 
@@ -26,6 +28,10 @@
 ```
 
 Redémarrer l'app (un fil garde la version de son démarrage). Un seul mod de fond actif à la fois.
+
+## Tout essayer tout de suite
+
+`/fourfiveone` liste les réglages et leurs valeurs ; `/fourfiveone engine particles`, `/fourfiveone night kerosene`, `/fourfiveone mode light`… les changent aussitôt (gardés jusqu'à `/fourfiveone reset`). `/fourfiveone cold on` et `/fourfiveone fill 1.05` montrent le cache froid et la jauge au-delà de 451 °F pour la session. Utile quand le mod est chargé pour une session seulement : l'app n'affiche alors pas de page de réglages.
 
 ## Réglages
 

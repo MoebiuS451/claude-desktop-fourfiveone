@@ -225,8 +225,6 @@ export const register: Register = (on, options) => {
   const pick = (table: Record<string, number>, key: unknown, fallback: number) =>
     typeof key === 'string' ? (table[key] ?? fallback) : fallback
 
-  const gaugeOn = options.gauge !== false
-
   // Context against the relaunch threshold: 0 to 1 (451 °F), then up to 1.2 past
   // it. No figure before the first reply or right after a compaction: 0.
   let fill = 0
@@ -236,40 +234,79 @@ export const register: Register = (on, options) => {
     fill = next
     return moved
   }
-  if (gaugeOn) {
+  {
     on('session.measure', async ($, e, next) => {
-      if (e.changed.includes('context') && (await measure(() => $.session.model(), e.context))) {
+      if (gaugeOn && e.changed.includes('context') && (await measure(() => $.session.model(), e.context))) {
         $.ui.invalidate('ui.render')
       }
       return next(e)
     })
   }
 
-  const night = (typeof options.night === 'string' && NIGHT[options.night]) || NIGHT.midnight
-  const paper = (typeof options.paper === 'string' && PAPER[options.paper]) || PAPER.vellum
-  const mode: Mode = options.mode === 'dark' || options.mode === 'light' ? options.mode : 'auto'
-  const { base, look, problems } = themeOf(night as Half, paper as Half, pick(VEIL, options.veil, 0.45), mode)
-
-  const tuning = {
-    // Flame palette and intensity share one value: palette + 5 x muted
-    flame: pick(FLAMES, options.flames, 0) + 5 * pick(INTENSITY, options.intensity, 0),
-    height: pick(HEIGHT, options.height, 0.85),
-    speed: pick(PACE, options.pace, 1),
-    exposure: pick(BRIGHTNESS, options.brightness, 0.9),
-    glow: pick(GLOW, options.glow, 1),
-    tech: pick(ENGINE, options.engine, 0),
-    // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
-    // haze; +16 light and +64 dark when the mode is forced; +8 cold cache is
-    // added when drawing.
-    flags:
-      (options.embers === false ? 0 : 1) +
-      (options.pointer === false ? 0 : 2) +
-      (gaugeOn ? 4 : 0) +
-      (options.haze === false ? 0 : 32) +
-      (mode === 'light' ? 16 : 0) +
-      (mode === 'dark' ? 64 : 0),
+  // The settings, overridden by /fourfiveone (kept in the store across sessions):
+  // a mod loaded for a session has no settings page, and the command lets anyone
+  // try every look without reinstalling.
+  const CHOICES: Record<string, readonly string[]> = {
+    night: Object.keys(NIGHT),
+    paper: Object.keys(PAPER),
+    mode: ['auto', 'dark', 'light'],
+    engine: Object.keys(ENGINE),
+    flames: Object.keys(FLAMES),
+    intensity: Object.keys(INTENSITY),
+    height: Object.keys(HEIGHT),
+    pace: Object.keys(PACE),
+    glow: Object.keys(GLOW),
+    brightness: Object.keys(BRIGHTNESS),
+    veil: Object.keys(VEIL),
+    gauge: ['on', 'off'],
+    embers: ['on', 'off'],
+    haze: ['on', 'off'],
+    pointer: ['on', 'off'],
   }
+  let tune: Record<string, string> = {}
+  // Preview only, never stored: force the cold cache, or a context fill (0 to 1.2)
+  let coldForce: number | undefined
+  let fillForce: number | undefined
+  const opt = (k: string): unknown => tune[k] ?? options[k]
+  const on_ = (k: string) => opt(k) !== false && opt(k) !== 'off'
 
+  let gaugeOn = on_('gauge')
+  let problems: string[] = []
+  let base: ThemeSetArgs = {}
+  let look: ThemeSetArgs = {}
+  let tuning = { flame: 0, height: 0.85, speed: 1, exposure: 0.9, glow: 1, tech: 0, flags: 0 }
+  const rebuild = () => {
+    const nk = opt('night')
+    const pk = opt('paper')
+    const night = (typeof nk === 'string' && NIGHT[nk]) || NIGHT.midnight
+    const paper = (typeof pk === 'string' && PAPER[pk]) || PAPER.vellum
+    const mode: Mode = opt('mode') === 'dark' || opt('mode') === 'light' ? (opt('mode') as Mode) : 'auto'
+    const t = themeOf(night as Half, paper as Half, pick(VEIL, opt('veil'), 0.45), mode)
+    base = t.base
+    look = t.look
+    problems = t.problems
+    gaugeOn = on_('gauge')
+    tuning = {
+      // Flame palette and intensity share one value: palette + 5 x muted
+      flame: pick(FLAMES, opt('flames'), 0) + 5 * pick(INTENSITY, opt('intensity'), 0),
+      height: pick(HEIGHT, opt('height'), 0.85),
+      speed: pick(PACE, opt('pace'), 1),
+      exposure: pick(BRIGHTNESS, opt('brightness'), 0.9),
+      glow: pick(GLOW, opt('glow'), 1),
+      tech: pick(ENGINE, opt('engine'), 0),
+      // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
+      // haze; +16 light and +64 dark when the mode is forced; +8 cold cache is
+      // added when drawing.
+      flags:
+        (on_('embers') ? 1 : 0) +
+        (on_('pointer') ? 2 : 0) +
+        (gaugeOn ? 4 : 0) +
+        (on_('haze') ? 32 : 0) +
+        (mode === 'light' ? 16 : 0) +
+        (mode === 'dark' ? 64 : 0),
+    }
+  }
+  rebuild()
   // Cold cache: no main-thread request for the cache's lifetime (1 h). The fire
   // then banks down to embers and smoke. The last request's time is kept per
   // session in $.store, so a thread reopened after a long pause shows cold at once.
@@ -316,6 +353,16 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('session.start', async ($, e, next) => {
+    try {
+      const saved = await $.store.get('tune')
+      if (saved && typeof saved === 'object') {
+        tune = saved as Record<string, string>
+        rebuild()
+      }
+      await $.command.register({ name: 'fourfiveone', description: 'Change the fire and palettes now: /fourfiveone <setting> <value>, /fourfiveone reset, /fourfiveone with nothing lists them.' })
+    } catch (error) {
+      $.ui.log(String(error))
+    }
     if (gaugeOn) {
       try {
         await measure(() => $.session.model(), (await $.session.usage()).context)
@@ -379,6 +426,47 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // /fourfiveone: lists the settings, sets one (kept), resets them; `cold` and
+  // `fill` preview the cold cache and the context gauge (this session only).
+  on('command.run', { command: 'fourfiveone' }, async ($, e) => {
+    const [key = '', value = ''] = e.args.trim().toLowerCase().split(/\s+/)
+    const show = () =>
+      Object.entries(CHOICES)
+        .map(([k, vs]) => `${k}: ${String(opt(k) ?? '(default)')}  [${vs.join(', ')}]`)
+        .concat([`cold: ${coldForce === undefined ? 'auto' : coldForce ? 'on' : 'off'}  [auto, on, off]`, `fill: ${fillForce ?? 'auto'}  [auto, 0 to 1.2; 1 = 451 °F]`])
+        .join('\n')
+    let text: string
+    if (key === '') {
+      text = `fourfiveone settings (/fourfiveone <setting> <value>, /fourfiveone reset):\n${show()}`
+    } else if (key === 'reset') {
+      tune = {}
+      coldForce = undefined
+      fillForce = undefined
+      text = 'Back to the plugin settings.'
+    } else if (key === 'cold') {
+      coldForce = value === 'on' ? 1 : value === 'off' ? 0 : undefined
+      text = `Cold cache: ${value === 'on' || value === 'off' ? value : 'auto'}.`
+    } else if (key === 'fill') {
+      const n = Number(value)
+      fillForce = value === 'auto' || value === '' || !Number.isFinite(n) ? undefined : Math.min(Math.max(n, 0), 1.2)
+      text = fillForce === undefined ? 'Context gauge: live.' : `Context gauge at ${Math.round(fillForce * 451)} °F.`
+    } else if (CHOICES[key]?.includes(value)) {
+      tune = { ...tune, [key]: value }
+      text = `${key}: ${value}.`
+    } else {
+      return { text: `Unknown: ${key} ${value}. ${key in CHOICES ? `Values: ${CHOICES[key]?.join(', ')}.` : `Settings: ${Object.keys(CHOICES).join(', ')}, cold, fill, reset.`}` }
+    }
+    rebuild()
+    try {
+      await $.store.set('tune', tune)
+      await $.theme.set(look)
+    } catch (error) {
+      $.ui.log(String(error))
+    }
+    $.ui.invalidate('ui.render')
+    return { text }
+  })
+
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') {
       return next(e)
@@ -387,7 +475,7 @@ export const register: Register = (on, options) => {
     // The shader draws the whole scene; the still picture shows alone under Reduce
     // Motion, on an app without shaders, or when the shader is refused.
     return (
-      <Shader module="./fire-shader.ts" values={{ ...tuning, fill, flags: tuning.flags + cold * 8 }}>
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, flags: tuning.flags + (coldForce ?? cold) * 8 }}>
         <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
       </Shader>
     )
