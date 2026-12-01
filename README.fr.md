@@ -15,7 +15,7 @@
 
 ![Le feu en mouvement](docs/preview-animated.gif?v=2026-12-01b)
 
-**L'essayer dans un navigateur** : [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) fait tourner le même shader en direct dans une page, avec le pointeur, en mode sombre par défaut (`?mode=light` pour le mode clair, `?mode=auto` pour suivre le système).
+**L'essayer dans un navigateur** : [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) fait tourner le même shader en direct dans une page, avec le pointeur, en mode clair par défaut, une page qui brûle par le bas (`?mode=dark` pour la nuit, `?mode=auto` pour suivre le système).
 
 ## Ce qu'il fait
 
