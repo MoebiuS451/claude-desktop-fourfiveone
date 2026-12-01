@@ -432,12 +432,12 @@ export const register: Register = (on, options) => {
     const [key = '', value = ''] = e.args.trim().toLowerCase().split(/\s+/)
     const show = () =>
       Object.entries(CHOICES)
-        .map(([k, vs]) => `${k}: ${String(opt(k) ?? '(default)')}  [${vs.join(', ')}]`)
+        .map(([k, vs]) => `${k}: ${opt(k) === true ? 'on' : opt(k) === false ? 'off' : String(opt(k) ?? '(default)')}  [${vs.join(', ')}]`)
         .concat([`cold: ${coldForce === undefined ? 'auto' : coldForce ? 'on' : 'off'}  [auto, on, off]`, `fill: ${fillForce ?? 'auto'}  [auto, 0 to 1.2; 1 = 451 °F]`])
         .join('\n')
     let text: string
     if (key === '') {
-      text = `fourfiveone settings (/desktop-fourfiveone <setting> <value>, /desktop-fourfiveone reset):\n${show()}`
+      text = `desktop-fourfiveone settings (/desktop-fourfiveone <setting> <value>, /desktop-fourfiveone reset):\n${show()}`
     } else if (key === 'reset') {
       tune = {}
       coldForce = undefined
