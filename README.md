@@ -15,7 +15,7 @@ English | [Français](README.fr.md)
 
 ![The fire in motion](docs/preview-animated.gif?v=2026-12-01b)
 
-**Try it in a browser**: [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) runs the same shader live in a page, with the pointer, light by default, a page burning at its foot (`?mode=dark` for the night, `?mode=auto` to follow the system).
+**Try it in a browser**: [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) runs the same shader live in a page, with the pointer, dark by default (`?mode=light` for the light mode, `?mode=auto` to follow the system).
 
 ## What it does
 

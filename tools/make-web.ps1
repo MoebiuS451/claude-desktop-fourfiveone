@@ -9,11 +9,11 @@ $live = @'
 // Query: engine=0 tongues | 1 particles | 3 volume | 4 tongues+particles (default)
 //        flame=0 pyre | 1 salamander | 2 phoenix | 3 gas | 4 chemical (+5 muted)
 //        k=120 context in thousands of tokens (the °F reading), fill= its share of the threshold
-//        mode=light (default) | dark | auto (follows the system); gauge=0 hides the gauge; clean=1 hides the caption
+//        mode=dark (default) | light | auto (follows the system); gauge=0 hides the gauge; clean=1 hides the caption
 if (Q.has('engine')) U.tech = num('engine', 4)
 const mq = matchMedia('(prefers-color-scheme: light)')
 const baseFlags = U.flags & ~(16 | 64) & ~(Q.get('gauge') === '0' ? 4 : 0)
-const mode = Q.get('mode') || 'light'
+const mode = Q.get('mode') || 'dark'
 const applyMode = () => {
   const light = mode === 'light' || (mode === 'auto' && mq.matches)
   U.flags = baseFlags + (light ? 16 : 64)
