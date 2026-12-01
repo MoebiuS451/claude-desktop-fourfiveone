@@ -31,7 +31,7 @@ Restart the app (a thread keeps the version it started with). Use one background
 
 ## Try every look now
 
-`/fourfiveone` lists the settings and their values; `/fourfiveone engine particles`, `/fourfiveone night kerosene`, `/fourfiveone mode light`… change them at once (kept until `/fourfiveone reset`). `/fourfiveone cold on` and `/fourfiveone fill 1.05` preview the cold cache and the gauge past 451 °F for this session. Useful when the mod is loaded for a session only, where the app shows no settings page.
+`/desktop-fourfiveone` lists the settings and their values; `/desktop-fourfiveone engine particles`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone mode light`… change them at once (kept until `/desktop-fourfiveone reset`). `/desktop-fourfiveone cold on` and `/desktop-fourfiveone fill 1.05` preview the cold cache and the gauge past 451 °F for this session. Useful when the mod is loaded for a session only, where the app shows no settings page.
 
 ## Settings
 

@@ -243,7 +243,7 @@ export const register: Register = (on, options) => {
     })
   }
 
-  // The settings, overridden by /fourfiveone (kept in the store across sessions):
+  // The settings, overridden by /desktop-fourfiveone (kept in the store across sessions):
   // a mod loaded for a session has no settings page, and the command lets anyone
   // try every look without reinstalling.
   const CHOICES: Record<string, readonly string[]> = {
@@ -359,7 +359,7 @@ export const register: Register = (on, options) => {
         tune = saved as Record<string, string>
         rebuild()
       }
-      await $.command.register({ name: 'fourfiveone', description: 'Change the fire and palettes now: /fourfiveone <setting> <value>, /fourfiveone reset, /fourfiveone with nothing lists them.' })
+      await $.command.register({ name: 'desktop-fourfiveone', description: 'Change the fire and palettes now: /desktop-fourfiveone <setting> <value>, /desktop-fourfiveone reset, /desktop-fourfiveone with nothing lists them.' })
     } catch (error) {
       $.ui.log(String(error))
     }
@@ -426,9 +426,9 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // /fourfiveone: lists the settings, sets one (kept), resets them; `cold` and
+  // /desktop-fourfiveone: lists the settings, sets one (kept), resets them; `cold` and
   // `fill` preview the cold cache and the context gauge (this session only).
-  on('command.run', { command: 'fourfiveone' }, async ($, e) => {
+  on('command.run', { command: 'desktop-fourfiveone' }, async ($, e) => {
     const [key = '', value = ''] = e.args.trim().toLowerCase().split(/\s+/)
     const show = () =>
       Object.entries(CHOICES)
@@ -437,7 +437,7 @@ export const register: Register = (on, options) => {
         .join('\n')
     let text: string
     if (key === '') {
-      text = `fourfiveone settings (/fourfiveone <setting> <value>, /fourfiveone reset):\n${show()}`
+      text = `fourfiveone settings (/desktop-fourfiveone <setting> <value>, /desktop-fourfiveone reset):\n${show()}`
     } else if (key === 'reset') {
       tune = {}
       coldForce = undefined

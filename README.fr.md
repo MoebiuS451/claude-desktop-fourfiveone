@@ -31,7 +31,7 @@ Redémarrer l'app (un fil garde la version de son démarrage). Un seul mod de fo
 
 ## Tout essayer tout de suite
 
-`/fourfiveone` liste les réglages et leurs valeurs ; `/fourfiveone engine particles`, `/fourfiveone night kerosene`, `/fourfiveone mode light`… les changent aussitôt (gardés jusqu'à `/fourfiveone reset`). `/fourfiveone cold on` et `/fourfiveone fill 1.05` montrent le cache froid et la jauge au-delà de 451 °F pour la session. Utile quand le mod est chargé pour une session seulement : l'app n'affiche alors pas de page de réglages.
+`/desktop-fourfiveone` liste les réglages et leurs valeurs ; `/desktop-fourfiveone engine particles`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone mode light`… les changent aussitôt (gardés jusqu'à `/desktop-fourfiveone reset`). `/desktop-fourfiveone cold on` et `/desktop-fourfiveone fill 1.05` montrent le cache froid et la jauge au-delà de 451 °F pour la session. Utile quand le mod est chargé pour une session seulement : l'app n'affiche alors pas de page de réglages.
 
 ## Réglages
 
