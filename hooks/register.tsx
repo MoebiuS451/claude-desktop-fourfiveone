@@ -274,7 +274,7 @@ export const register: Register = (on, options) => {
   let problems: string[] = []
   let base: ThemeSetArgs = {}
   let look: ThemeSetArgs = {}
-  let tuning = { flame: 0, height: 0.85, speed: 1, exposure: 0.9, glow: 1, tech: 0, flags: 0 }
+  let tuning = { flame: 0, height: 0.85, speed: 1, exposure: 0.9, glow: 1, tech: 3, flags: 0 }
   const rebuild = () => {
     const nk = opt('night')
     const pk = opt('paper')
@@ -293,7 +293,7 @@ export const register: Register = (on, options) => {
       speed: pick(PACE, opt('pace'), 1),
       exposure: pick(BRIGHTNESS, opt('brightness'), 0.9),
       glow: pick(GLOW, opt('glow'), 1),
-      tech: pick(ENGINE, opt('engine'), 0),
+      tech: pick(ENGINE, opt('engine'), 3),
       // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
       // haze; +16 light and +64 dark when the mode is forced; +8 cold cache is
       // added when drawing.
@@ -437,7 +437,7 @@ export const register: Register = (on, options) => {
         .join('\n')
     let text: string
     if (key === '') {
-      text = `desktop-fourfiveone settings (/desktop-fourfiveone <setting> <value>, /desktop-fourfiveone reset):\n${show()}`
+      text = `Desktop FourFiveOne settings (/desktop-fourfiveone <setting> <value>, /desktop-fourfiveone reset):\n${show()}`
     } else if (key === 'reset') {
       tune = {}
       coldForce = undefined

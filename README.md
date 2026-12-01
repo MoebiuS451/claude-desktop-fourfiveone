@@ -1,4 +1,4 @@
-# desktop-fourfiveone
+# Desktop FourFiveOne
 
 *A fire along the bottom of the Claude desktop app, after Fahrenheit 451.* A Claude Code mod.
 
@@ -6,9 +6,7 @@
 
 ![Four views: the dark midnight thread over the fire; the light vellum thread over a page scorched along its lower edge; the tongues+particles engine; the volume engine](docs/preview.png?v=2026-12-01b)
 
-![The default fire in motion](docs/preview-animated.gif?v=2026-12-01b)
-
-![The four flame engines at the same moment: tongues, particles, tongues+particles, volume](docs/engines.png?v=2026-12-01b)
+![The fire in motion](docs/preview-animated.gif?v=2026-12-01b)
 
 ## What it does
 
@@ -22,12 +20,38 @@
 
 ## Install
 
+The plugin is named `desktop-fourfiveone`; its marketplace is this repository, `MoebiuS451/claude-desktop-fourfiveone`. Pick the way that matches where you run Claude Code.
+
+### In the Claude desktop app (Code tab)
+
+`/plugin` does not run in the desktop app's prompt box: install through the app's menus.
+
+1. Click **+** next to the prompt box, then **Plugins**.
+2. Choose **Add marketplace** and enter `MoebiuS451/claude-desktop-fourfiveone`.
+3. Choose **Add plugin**, then **desktop-fourfiveone**, and accept the user scope.
+4. Start a new thread: a thread keeps the plugins it started with.
+
+### In Claude Code in a terminal
+
+Either one line, which adds the marketplace and installs the plugin:
+
+```
+/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone
+```
+
+or the same in two steps. **Send them one at a time**: wait for the first to finish (answer `y` to *Add marketplace?*) before sending the second. Pasted together, the second line is not run.
+
 ```
 /plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+```
+
+```
 /plugin install desktop-fourfiveone@desktop-fourfiveone
 ```
 
-Restart the app (a thread keeps the version it started with). Use one background mod at a time.
+From a shell, outside Claude Code: `claude plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`.
+
+Installed at the user scope from a terminal, the mod also loads in the desktop app's threads. Start a new thread afterwards, and use one background mod at a time (turn off any other background theme).
 
 ## Try every look now
 
@@ -41,7 +65,7 @@ Restart the app (a thread keeps the version it started with). Use one background
 | Light palette | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
 | Light or dark | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
 | Flame colors | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
-| Flame engine | **tongues**, particles, volume, tongues+particles | tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps carried by the air, a denser wall of fire. volume: a slab of fire traced in depth, softer. tongues+particles: the sharp tongues over a softer body of wisps. |
+| Flame engine | **tongues+particles**, tongues, particles, volume | tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps carried by the air, a denser wall of fire. volume: a slab of fire traced in depth, softer. tongues+particles: the sharp tongues over a softer body of wisps. |
 | Intensity | **normal**, muted | muted: softer, dimmer, slower flames. |
 | Flame height | low, **medium**, high, towering | How high the flames reach; towering is half the window. |
 | Pace | slow, **normal**, fast | How fast the fire moves. |
@@ -60,6 +84,10 @@ Restart the app (a thread keeps the version it started with). Use one background
 `hooks/register.tsx` builds the theme with `makeColors`, measures the context against the relaunch threshold, and keeps the time of the last request per session in the mod's store to show the cold cache. It reads the modification time of the session transcript (never its content), and makes no network call, runs no process, writes no file.
 
 `tools/fire-preview.html` is a WebGL2 copy of the shader (`tech=0` tongues, `1` particles, `2` combustion study, `3` volume, `4` tongues + particles; `compare.ps1` renders them side by side) for renders outside the app (`fire-shoot.ps1`, `compose.py`, `gif-frames.ps1`).
+
+## The four flame engines
+
+![The four flame engines at the same moment: tongues, particles, tongues+particles, volume](docs/engines.png?v=2026-12-01b)
 
 ## Credits and licence
 

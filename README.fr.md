@@ -1,4 +1,4 @@
-# desktop-fourfiveone
+# Desktop FourFiveOne
 
 *Un feu le long du bas de l'app Claude desktop, d'après Fahrenheit 451.* Un mod Claude Code.
 
@@ -6,9 +6,7 @@
 
 ![Quatre vues : le fil sombre midnight au-dessus du feu ; le fil clair vellum sur une page roussie en bas ; moteur tongues+particles ; moteur volume](docs/preview.png?v=2026-12-01b)
 
-![Le feu par défaut en mouvement](docs/preview-animated.gif?v=2026-12-01b)
-
-![Les quatre moteurs de flammes au même instant](docs/engines.png?v=2026-12-01b)
+![Le feu en mouvement](docs/preview-animated.gif?v=2026-12-01b)
 
 ## Ce qu'il fait
 
@@ -22,12 +20,38 @@
 
 ## Installation
 
+Le plugin s'appelle `desktop-fourfiveone` ; sa marketplace est ce dépôt, `MoebiuS451/claude-desktop-fourfiveone`. Choisir la procédure selon l'endroit où tourne Claude Code.
+
+### Dans l'app Claude desktop (onglet Code)
+
+`/plugin` ne fonctionne pas dans la zone de saisie de l'app desktop : passer par ses menus.
+
+1. Cliquer sur **+** à côté de la zone de saisie, puis **Plugins**.
+2. Choisir **Add marketplace** et saisir `MoebiuS451/claude-desktop-fourfiveone`.
+3. Choisir **Add plugin**, puis **desktop-fourfiveone**, et accepter la portée utilisateur (*user scope*).
+4. Ouvrir un nouveau fil : un fil garde les plugins de son démarrage.
+
+### Dans Claude Code en terminal
+
+Soit une seule ligne, qui ajoute la marketplace et installe le plugin :
+
+```
+/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone
+```
+
+soit la même chose en deux temps. **Envoyer les commandes une par une** : attendre la fin de la première (répondre `y` à *Add marketplace?*) avant d'envoyer la seconde. Collées ensemble, la seconde ligne n'est pas exécutée.
+
 ```
 /plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+```
+
+```
 /plugin install desktop-fourfiveone@desktop-fourfiveone
 ```
 
-Redémarrer l'app (un fil garde la version de son démarrage). Un seul mod de fond actif à la fois.
+Depuis un shell, hors de Claude Code : `claude plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`.
+
+Installé en portée utilisateur depuis un terminal, le mod se charge aussi dans les fils de l'app desktop. Ouvrir ensuite un nouveau fil, et garder un seul mod de fond actif à la fois (désactiver tout autre thème de fond).
 
 ## Tout essayer tout de suite
 
@@ -35,11 +59,15 @@ Redémarrer l'app (un fil garde la version de son démarrage). Un seul mod de fo
 
 ## Réglages
 
-Voir le tableau du [README anglais](README.md#settings) : palettes `midnight`/`kerosene`/`salamander` (sombre) et `vellum`/`newsprint`/`foolscap` (clair), mode `auto`, moteur de flammes `tongues`/`particles`/`volume`/`tongues+particles`, couleurs de flammes `pyre`/`salamander`/`phoenix`/`gas`/`chemical`, intensité `muted`, hauteur `low` à `towering`, allure, bloom, luminosité, verre, jauge, braises, air chaud, effets du pointeur.
+Voir le tableau du [README anglais](README.md#settings) : palettes `midnight`/`kerosene`/`salamander` (sombre) et `vellum`/`newsprint`/`foolscap` (clair), mode `auto`, moteur de flammes `tongues+particles` (défaut)/`tongues`/`particles`/`volume`, couleurs de flammes `pyre`/`salamander`/`phoenix`/`gas`/`chemical`, intensité `muted`, hauteur `low` à `towering`, allure, bloom, luminosité, verre, jauge, braises, air chaud, effets du pointeur.
 
 ## Fonctionnement
 
 `hooks/fire-shader.ts` est écrit dans le langage de shader de l'app et contrôlé par `claude plugin validate`. Le mod lit la date de modification du transcript de session (jamais son contenu) et ne fait ni appel réseau, ni lancement de processus, ni écriture de fichier. Les GPU faibles et le mode Réduire les animations affichent une image vectorielle fixe.
+
+## Les quatre moteurs de flammes
+
+![Les quatre moteurs de flammes au même instant : tongues, particles, tongues+particles, volume](docs/engines.png?v=2026-12-01b)
 
 ## Crédits et licence
 
