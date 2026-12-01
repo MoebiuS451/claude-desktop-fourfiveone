@@ -3,7 +3,7 @@
 [![Licence : MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
 [![Mod Claude Code](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-0.1.9-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.1.10-blue.svg)](.claude-plugin/plugin.json)
 [![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#installation)
 [![Clair + sombre](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#clair-et-sombre)
 
@@ -25,7 +25,7 @@
 - **Trois chartes par mode** pour le fil au-dessus du feu, avec un verre à transparence réglable.
 - **La jauge de contexte, en degrés Fahrenheit.** La lecture en bas à droite est le contexte du fil en milliers de tokens : 231K de contexte s'affichent **231 °F**. Un halo de chaleur passe du rouge sombre au blanc et un front de brûlure avance le long du bord inférieur à mesure que le contexte approche du seuil de relance du fil (Opus ~250K, Sonnet ~200K, Haiku 70 % de la fenêtre) ; au-delà, le halo respire et tout le bord brûle.
 - **Cache froid.** Après une heure sans requête (durée de vie du cache), le feu couve sous la braise et la fumée ; la requête suivante le ranime.
-- **Le pointeur.** Déplacer le pointeur sur le bas de la fenêtre souffle sur le feu : les flammes se couchent et s'attisent le long du geste. Un clic lâche une page à l'endroit cliqué : elle tombe dans le feu, brûle depuis son bord inférieur, et le feu s'embrase là où elle tombe.
+- **Le pointeur.** Déplacer le pointeur sur le bas de la fenêtre souffle sur le feu : les flammes se couchent et s'attisent le long du geste. Un clic lâche une page de livre imprimée à l'endroit cliqué : elle tombe dans le feu, brûle depuis son bord inférieur, et le feu s'embrase là où elle tombe.
 
 ## Le fil au-dessus du feu
 

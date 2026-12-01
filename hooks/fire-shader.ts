@@ -19,12 +19,13 @@ import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'cla
 const v = values({
   flags: [0, 127],   // +1 embers, +2 pointer, +4 context gauge, +8 cold cache, +16 light forced, +32 heat haze, +64 dark forced
   fill: [0, 1.2],    // context vs relaunch threshold (1 = 451 °F)
-  flame: [0, 9],     // palette (0 pyre, 1 salamander, 2 phoenix, 3 gas, 4 chemical) + 5 x muted
+  // The app rounds each value to 10 bits of its range: packed values stay small
+  flame: [0, 39],    // palette (0 pyre, 1 salamander, 2 phoenix, 3 gas, 4 chemical) + 5 x muted + 10 x engine
   height: [0.3, 1.8],
   speed: [0.4, 1.6],
   exposure: [0.3, 1.6],
   glow: [0, 1.6],
-  tech: [0, 3999],   // engine (0 tongues A, 1 particles B, 2 volume D, 3 tongues + particles) + 4 x context in thousands of tokens
+  kilo: [0, 1023],   // the context in thousands of tokens (the °F reading), exact at 10 bits
 })
 
 const NX = 224       // the simulation grid, across
@@ -33,8 +34,11 @@ const SIMH = 0.62    // the share of the window's height it covers, from the bot
 const JACOBI = 16
 
 const flag = (k: number) => mod(floor(v.flags / k), 2)
-const muted = () => (v.flame > 4.5 ? 1 : 0)
-const pal = () => (v.flame > 4.5 ? v.flame - 5 : v.flame)
+// engine: 0 tongues (A), 1 particles (B), 2 volume (D), 3 tongues + particles
+const look = () => floor(v.flame + 0.5)
+const code = () => mod(look(), 10)
+const muted = () => (code() > 4.5 ? 1 : 0)
+const pal = () => (code() > 4.5 ? code() - 5 : code())
 
 function hash(n: Int): Int {
   let x = int(n)
@@ -250,7 +254,7 @@ function heatAt(uv: V2, aspect: number, tt: number, lay: number): number {
 // fluid, born along the fuel line, drawn as soft flame wisps added in HDR.
 const PW = 64
 const PH = 64
-const eng = () => mod(v.tech, 4)
+const eng = () => floor(look() / 10)
 const useA = () => (eng() < 0.5 || eng() > 2.5 ? 1 : 0)
 const useB = () => (eng() > 0.5 && eng() < 1.5 ? 1 : eng() > 2.5 ? 0.5 : 0)
 const useD = () => (eng() > 1.5 && eng() < 2.5 ? 1 : 0)
@@ -365,7 +369,7 @@ function embers(uv: V2, aspect: number, tt: number, hgt: number): V3 {
     const d = vec2(fract(q) - pos)
     const r = 0.035 + 0.04 * h3(cl.x + 2, cl.y + 3, k)
     const g = exp(-(d.x * d.x) / (r * r) - (d.y * d.y) / (r * r * 7))
-    const flick = 0.55 + 0.45 * sin(tt * (9 + rnd * 13) + rnd * 60)
+    const flick = 0.55 + 0.45 * sin(tt * (9 + rnd * 15) + rnd * 60)
     const fade = pow(smoothstep(0.48 * hgt + 0.08, 0.04, uv.y), 1.6) * smoothstep(0, 0.04, uv.y)
     const hot = blackbody(1500 + 1300 * h3(cl.x, cl.y, k + 11))
     col = vec3(col + hot * (g * live * flick * fade * (1.6 - 0.35 * k)))
@@ -410,7 +414,7 @@ function reading(pt: V2, x0: number, y0: number, u: number, value: number): numb
 
 // The pages dropped by a press: each falls from where it was pressed, swaying, onto
 // the fire in half a second, then burns from its lower edge up. Returns the paper
-// left (x), the glowing burn rim (y), the char above it (z) and a fold shade (w).
+// left (x), the glowing burn rim (y), the char above it (z) and its print (w).
 function pages(uv: V2, aspect: number): V4 {
   let body = 0
   let rim = 0
@@ -426,8 +430,8 @@ function pages(uv: V2, aspect: number): V4 {
     const d = vec2((uv.x - xc) * aspect, uv.y - yc)
     const q = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
     const b = clamp((t - 0.35) / 0.85, 0, 1)
-    const hw = 0.042 * (1 - 0.3 * b)
-    const hh = 0.056 * (1 - 0.15 * b)
+    const hw = 0.05 * (1 - 0.3 * b)
+    const hh = 0.066 * (1 - 0.15 * b)
     const inside = smoothstep(0.0015, -0.0015, max(abs(q.x) - hw, abs(q.y) - hh)) * on
     // 0 at the page's foot, 1 at its head, ragged by noise
     const up = (q.y / hh) * 0.5 + 0.5 + 0.25 * (noise2(q.x * 80 + t, q.y * 80) - 0.5)
@@ -436,7 +440,14 @@ function pages(uv: V2, aspect: number): V4 {
     body = max(body, inside * left)
     rim = max(rim, inside * exp(-pow((up - line) / 0.045, 2)) * (b > 0 ? 1 : 0))
     char = max(char, inside * left * smoothstep(line + 0.2, line, up) * (b > 0 ? 1 : 0))
-    fold = max(fold, inside * (0.5 + 0.5 * sin(q.x * 70)))
+    // a book page: 15 lines of print inside the margins, words of uneven length
+    const row = ((q.y + hh) / (hh * 2)) * 15
+    const ln = floor(row)
+    const band = smoothstep(0.22, 0.13, abs(fract(row) - 0.5))
+    const words = smoothstep(0.32, 0.4, noise2(q.x * 150 + ln * 17.3, ln * 3.1))
+    const glyphs = 0.55 + 0.45 * noise2(q.x * 900, q.y * 700)
+    const margin = smoothstep(hw * 0.84, hw * 0.78, abs(q.x)) * smoothstep(-hh * 0.86, -hh * 0.8, q.y) * smoothstep(hh * 0.8, hh * 0.74, q.y)
+    fold = max(fold, inside * band * words * glyphs * margin)
   }
   return vec4(body, rim, char, fold)
 }
@@ -525,13 +536,14 @@ const fire = picture(px => {
   const cover = clamp(lum * 2.4, 0, 0.97) * light
   col = vec3(col * (1 - cover) + tm)
   // the dropped page: cream paper, charring above the burn line, a glowing rim
-  const leaf = vec3(mix(vec3(0.93, 0.9, 0.82), vec3(0.16, 0.09, 0.05), pg.z) * (0.86 + 0.14 * pg.w))
+  const paperInk = vec3(mix(vec3(0.93, 0.9, 0.82), vec3(0.17, 0.15, 0.13), pg.w * 0.85))
+  const leaf = vec3(mix(paperInk, vec3(0.16, 0.09, 0.05), pg.z))
   col = vec3(mix(col, leaf, pg.x * 0.97) + vec3(1, 0.52, 0.16) * (pg.y * 1.1))
   col = vec3(mix(col, vec3(0.08, 0.05, 0.03), charBand * 0.85))
 
   // Context gauge, III: the reading, the context in thousands of tokens shown as
   // degrees Fahrenheit (231K of context reads 231 °F)
-  const deg = min(floor(v.tech / 4), 999)
+  const deg = min(floor(v.kilo + 0.5), 999)
   const u = 6
   const rd = reading(px.point, size.x - 9 * u - 18, 12 + bandH * size.y, u, deg) * gauge
   const ink = vec3(mix(vec3(gT * 0.85 + 0.15) * mix(0.55, 0.9, smoothstep(0.95, 1.05, fl)), vec3(0.3, 0.14, 0.06), light))

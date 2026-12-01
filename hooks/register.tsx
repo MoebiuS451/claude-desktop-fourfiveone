@@ -281,7 +281,7 @@ export const register: Register = (on, options) => {
   let problems: string[] = []
   let base: ThemeSetArgs = {}
   let look: ThemeSetArgs = {}
-  let tuning = { flame: 0, height: 0.85, speed: 1, exposure: 0.9, glow: 1, tech: 3, flags: 0 }
+  let tuning = { flame: 30, height: 0.85, speed: 1, exposure: 0.9, glow: 1, flags: 0 }
   const rebuild = () => {
     const nk = opt('night')
     const pk = opt('paper')
@@ -294,13 +294,13 @@ export const register: Register = (on, options) => {
     problems = t.problems
     gaugeOn = on_('gauge')
     tuning = {
-      // Flame palette and intensity share one value: palette + 5 x muted
-      flame: pick(FLAMES, opt('flames'), 0) + 5 * pick(INTENSITY, opt('intensity'), 0),
+      // Flame palette, intensity and engine share one value: palette + 5 x muted +
+      // 10 x engine (the app keeps 10 bits of each value's range)
+      flame: pick(FLAMES, opt('flames'), 0) + 5 * pick(INTENSITY, opt('intensity'), 0) + 10 * pick(ENGINE, opt('engine'), 3),
       height: pick(HEIGHT, opt('height'), 0.85),
       speed: pick(PACE, opt('pace'), 1),
       exposure: pick(BRIGHTNESS, opt('brightness'), 0.9),
       glow: pick(GLOW, opt('glow'), 1),
-      tech: pick(ENGINE, opt('engine'), 3),
       // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
       // haze; +16 light and +64 dark when the mode is forced; +8 cold cache is
       // added when drawing.
@@ -482,7 +482,7 @@ export const register: Register = (on, options) => {
     // The shader draws the whole scene; the still picture shows alone under Reduce
     // Motion, on an app without shaders, or when the shader is refused.
     return (
-      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, tech: tuning.tech + 4 * (fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999)), flags: tuning.flags + (coldForce ?? cold) * 8 }}>
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8 }}>
         <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
       </Shader>
     )
