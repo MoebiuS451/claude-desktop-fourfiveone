@@ -11,8 +11,8 @@
 // halo behind the fire, a burn front along the bottom edge and a reading in
 // degrees Fahrenheit, 451 being the thread's relaunch threshold.
 import {
-  abs, buffer, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
-  shader, sin, size, smoothstep, step, table, time, turn, unsigned, values, vec2, vec3, vec4,
+  normalize, abs, buffer, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
+  shader, shapes, sin, size, smoothstep, sqrt, step, table, time, turn, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
 
@@ -24,6 +24,7 @@ const v = values({
   speed: [0.4, 1.6],
   exposure: [0.3, 1.6],
   glow: [0, 1.6],
+  tech: [0, 3],      // how the flames are drawn: 0 tongues (A), 1 particles (B), 2 volume (D), 3 tongues + particles
 })
 
 const NX = 224       // the simulation grid, across
@@ -239,11 +240,106 @@ function heatAt(uv: V2, aspect: number, tt: number, lay: number): number {
   const lick = smoothstep(0.55, 0.8, n2) * smoothstep(H * 1.9, H * 0.9, uv.y) * smoothstep(H * 0.5, H, uv.y) * 0.45
   return (pow(body, 1.5) * (0.35 + 1 * n2) + lick) * 0.82 * mix(1, 0.45, flag(8)) + fw.w * 0.4 * n2 * n2 * smoothstep(0.3, 0.8, fw.w)
 }
+// B: particles. 64 x 64 of them, each (x, y, age, generation), carried by the
+// fluid, born along the fuel line, drawn as soft flame wisps added in HDR.
+const PW = 64
+const PH = 64
+const useA = () => (v.tech < 0.5 || v.tech > 2.5 ? 1 : 0)
+const useB = () => (v.tech > 0.5 && v.tech < 1.5 ? 1 : v.tech > 2.5 ? 0.5 : 0)
+const useD = () => (v.tech > 1.5 && v.tech < 2.5 ? 1 : 0)
+function plife(idx: number, gen: number): number {
+  return (0.7 + 0.9 * h3(idx, gen, 3)) * mix(0.75, 1.9, clamp((v.height - 0.55) / 0.95, 0, 1)) * mix(1, 0.45, flag(8))
+}
+const parts: Buffer = buffer({ size: [PW, PH], float: 32, filter: 'nearest' }, p => {
+  const id = vec2(p.cell)
+  const pr = vec4(parts.at(id))
+  const idx = id.y * PW + id.x
+  const h = dt > 0 ? min(dt, 0.05) * v.speed * mix(1, 0.7, muted()) : 0.033
+  const life = plife(idx, pr.w)
+  const age = pr.z + h
+  // reborn along the fuel line, or left waiting a frame
+  const gen = pr.w + 1
+  const x = h3(idx, gen, 1)
+  const f = fuel(x * NX, time * v.speed * 0.35)
+  const ok = step(h3(idx, gen, 2), clamp(0.25 + f * 0.4, 0, 1) * mix(1, 0.35, flag(8)))
+  const born = vec4(x, 0.004 + 0.012 * h3(idx, gen, 5), ok > 0.5 ? 0 : 1000, gen)
+  // carried by the flow, rising, swirled more as it ages
+  const fw = vec4(flowAt(vec2(pr.x * NX - 0.5, (pr.y / SIMH) * NY - 0.5)))
+  const aspect = size.x / max(size.y, 1)
+  const a = age / max(life, 0.01)
+  let vel = vec2(vec2(clamp(fw.x, -30, 30) / NX, (clamp(fw.y, -10, 70) * SIMH) / NY) * 0.5)
+  vel = vec2(vel + vec2(0, 1) * ((0.13 + 0.09 * h3(idx, pr.w, 7)) * (1 - 0.45 * a) * mix(0.8, 1.6, clamp((v.height - 0.55) / 0.95, 0, 1))))
+  const nx = pr.x * aspect * 7
+  const ny = pr.y * 5 - time * 1.2
+  const nz = time * 0.5
+  const e = 0.35
+  const dnx = noise3(nx + e, ny, nz) - noise3(nx - e, ny, nz)
+  const dny = noise3(nx, ny + e, nz) - noise3(nx, ny - e, nz)
+  vel = vec2(vel + vec2(dny, -dnx) * vec2(0.16 / aspect, 0.06) * (0.3 + 1.2 * a))
+  const moved = vec4(pr.x + vel.x * h, pr.y + vel.y * h, age, pr.w)
+  const start = vec4(h3(idx, 0, 1), 0.01, plife(idx, 0) * h3(idx, 0, 4), 0)
+  return first ? start : age > life ? born : moved
+})
+const wisps = buffer({ scale: 0.5, float: 16, filter: 'linear' })
+const sprites = shapes(
+  { count: 1, instances: PW * PH, cover: 3, draw: 'points', into: wisps, blend: 'add', clear: true },
+  (vertex, instance) => {
+    const c = vec2(mod(instance, PW), floor(instance / PW))
+    const pr = vec4(parts.at(c))
+    const idx = c.y * PW + c.x
+    const life = plife(idx, pr.w)
+    const a = clamp(pr.z / max(life, 0.01), 0, 1)
+    const alive = pr.z >= 0 && pr.z <= life ? 1 : 0
+    return {
+      at: vec2(pr.x * 2 - 1, pr.y * 2 - 1),
+      size: clamp((5 + 27 * sqrt(a)) * (size.y / 720), 1, 32),
+      a: vec4(a, pr.w, idx, 1),
+      hide: alive * useB() < 0.01,
+    }
+  },
+  s => {
+    const c = vec2(s.coord.x * 2 - 1, s.coord.y * 2 - 1)
+    const a = s.a.x
+    let m = exp(-(c.x * c.x * mix(2.5, 9, a) + (c.y + 0.1) * (c.y + 0.1) * 1.6))
+    const w = noise3(c.x * 3 + s.a.z * 0.37, c.y * 2.4 - time * 2.6, s.a.y * 1.7 + s.a.z * 0.013)
+    m = m * (0.3 + 0.7 * smoothstep(0.2 + 0.3 * a, 0.85, w + 0.3 * (1 - a))) * smoothstep(1, 0.6, length(c))
+    const t = 1.25 * pow(1 - a, 1.3)
+    const I = m * pow(1 - a, 1.2) * smoothstep(0, 0.2, a) * 0.05
+    return vec4(vec3(flameColor(t, s.uv.x) * (power() * I)), 0)
+  },
+)
+
+// D: a slab of fire one unit deep, seen in perspective, ten slices integrated
+// with absorption, at a quarter of the sharpness
+const volume = buffer({ scale: 0.28, float: 16, filter: 'linear' }, p => {
+  const aspect = size.x / max(size.y, 1)
+  const tt = time * v.speed * mix(1, 0.7, muted())
+  const ro = vec3(0.5 * aspect, 0.22, -2.2)
+  const rd = vec3(normalize(vec3((p.uv.x - 0.5) * aspect, p.uv.y - 0.22, 2.2)))
+  const env = fuel(p.uv.x * NX, tt)
+  let acc = vec3(0)
+  let trans = 1
+  for (let i = 0; i < 10; i++) {
+    const z = -0.5 + (i + 0.5) / 10
+    const q = vec3(ro + rd * ((z - ro.z) / rd.z))
+    const inside = q.y >= 0 && q.x >= 0 && q.x <= aspect ? 1 : 0
+    const n1 = fbm3(q.x * 7.5, q.y * 2.2 - tt * 1.4, q.z * 0.6 + tt * 0.4)
+    const n2 = noise3(q.x * 11 + n1 * 1.5, q.y * 7.5 - tt * 3.4, q.z * 1.2 + tt * 0.9)
+    const H = 0.236 * pow(v.height / 0.85, 1.8) * (0.12 + 2.6 * pow(n1, 2.2)) * (0.35 + 0.8 * env) * mix(1, 0.45, flag(8))
+    const body = clamp(1 - q.y / max(H, 0.001), 0, 1)
+    const T = max(pow(body, 1.5) * (0.35 + n2) * (1 - 2 * z * z), 0) * inside
+    acc = vec3(acc + flameColor(T, q.x / aspect) * (trans * pow(T, 2.4) * 2.6 * power() * 0.32))
+    trans = trans * exp(-T * 0.2)
+  }
+  return vec4(vec3(acc * useD()), 1)
+})
+
 // Glow: the flame's light at a quarter of the sharpness, mipmapped (bloom)
 const bloom = buffer({ scale: 0.25, filter: 'mipmap' }, p => {
   const su = vec2(p.uv.x, p.uv.y / SIMH)
   const hh = heatAt(vec2(p.uv), size.x / max(size.y, 1), time * v.speed * mix(1, 0.7, muted()), 0)
-  const e = vec3(flameColor(hh, p.uv.x) * (pow(hh, 2.4) * 2 * power()))
+  const eA = vec3(flameColor(hh, p.uv.x) * (pow(hh, 2.4) * 2 * power()))
+  const e = vec3(eA * useA() + wisps.sample(p.uv).rgb * useB() + volume.sample(p.uv).rgb)
   return vec4(e, 1)
 })
 
@@ -361,7 +457,8 @@ const fire = picture(px => {
   const rim = exp(-pow((uv.y - edgeY) / 0.0032, 2)) * smoothstep(0.35, 0.75, noise3(uv.x * aspect * 18, tt * 0.6, 1)) * (0.5 + 0.5 * noise3(uv.x * aspect * 70, tt * 3, 2)) * mix(1, 0.55, cold) * mix(0.15, 1, light)
   const eR = vec3(flameColor(0.75, uv.x) * (rim * 1.4 * power()))
   const sparks = vec3(embers(uv, aspect, tt, hgt) * (flag(1) * mix(1, 0.6, cold)))
-  let em = vec3((eB + eM + eR) + glow * v.glow + sparks)
+  const flames = vec3((eB + eM) * useA() + wisps.sample(uv).rgb * useB() + volume.sample(huv).rgb)
+  let em = vec3((flames + eR) + glow * v.glow + sparks)
 
   // Context gauge, II: the burn front along the bottom edge, at fill across;
   // past the threshold the whole edge is alight
@@ -399,4 +496,4 @@ const fire = picture(px => {
   return vec4(vec3(clamp(col, 0, 1) + dith), 1)
 })
 
-export default shader({ fps: 30, passes: [flow, soot, bloom, fire] })
+export default shader({ fps: 30, passes: [flow, soot, parts, wisps, sprites, volume, bloom, fire] })

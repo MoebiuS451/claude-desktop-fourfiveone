@@ -29,7 +29,7 @@ Redémarrer l'app (un fil garde la version de son démarrage). Un seul mod de fo
 
 ## Réglages
 
-Voir le tableau du [README anglais](README.md#settings) : palettes `midnight`/`kerosene`/`salamander` (sombre) et `vellum`/`newsprint`/`foolscap` (clair), mode `auto`, couleurs de flammes `pyre`/`salamander`/`phoenix`/`gas`/`chemical`, intensité `muted`, hauteur `low` à `towering`, allure, bloom, luminosité, verre, jauge, braises, air chaud, effets du pointeur.
+Voir le tableau du [README anglais](README.md#settings) : palettes `midnight`/`kerosene`/`salamander` (sombre) et `vellum`/`newsprint`/`foolscap` (clair), mode `auto`, moteur de flammes `tongues`/`particles`/`volume`, couleurs de flammes `pyre`/`salamander`/`phoenix`/`gas`/`chemical`, intensité `muted`, hauteur `low` à `towering`, allure, bloom, luminosité, verre, jauge, braises, air chaud, effets du pointeur.
 
 ## Fonctionnement
 

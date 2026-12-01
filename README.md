@@ -35,6 +35,7 @@ Restart the app (a thread keeps the version it started with). Use one background
 | Light palette | **vellum**, newsprint, foolscap | The conversation in light mode. vellum: cream and sepia, burnt-sienna accent. newsprint: grey paper, oxblood accent. foolscap: pale yellow paper, navy ink, fountain-pen blue accent. |
 | Light or dark | **auto**, dark, light | auto follows the app. dark or light forces one and tints the glass to the palette. |
 | Flame colors | **pyre**, salamander, phoenix, gas, chemical | pyre: black-body orange and yellow. salamander: deeper red-orange. phoenix: gold to white. gas: a blue gas flame. chemical: copper green, potassium violet, strontium crimson. |
+| Flame engine | **tongues**, particles, volume | tongues: sharp rising tongues shaped by noise, bent by the simulated air. particles: thousands of soft wisps carried by the air, a denser wall of fire. volume: a slab of fire traced in depth, softer. |
 | Intensity | **normal**, muted | muted: softer, dimmer, slower flames. |
 | Flame height | low, **medium**, high, towering | How high the flames reach; towering is half the window. |
 | Pace | slow, **normal**, fast | How fast the fire moves. |
@@ -52,7 +53,7 @@ Restart the app (a thread keeps the version it started with). Use one background
 
 `hooks/register.tsx` builds the theme with `makeColors`, measures the context against the relaunch threshold, and keeps the time of the last request per session in the mod's store to show the cold cache. It reads the modification time of the session transcript (never its content), and makes no network call, runs no process, writes no file.
 
-`tools/fire-preview.html` is a WebGL2 copy of the shader for renders outside the app (`fire-shoot.ps1`, `compose.py`, `gif-frames.ps1`).
+`tools/fire-preview.html` is a WebGL2 copy of the shader (`tech=0` tongues, `1` particles, `2` combustion study, `3` volume, `4` tongues + particles; `compare.ps1` renders them side by side) for renders outside the app (`fire-shoot.ps1`, `compose.py`, `gif-frames.ps1`).
 
 ## Credits and licence
 

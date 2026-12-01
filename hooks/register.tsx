@@ -206,6 +206,8 @@ function themeOf(n: Half, l: Half, veil: number, mode: Mode): { base: ThemeSetAr
 
 const FLAMES: Record<string, number> = { pyre: 0, salamander: 1, phoenix: 2, gas: 3, chemical: 4 }
 const INTENSITY: Record<string, number> = { normal: 0, muted: 1 }
+// 3 (tongues + particles) is kept in the shader, not offered yet
+const ENGINE: Record<string, number> = { tongues: 0, particles: 1, volume: 2 }
 const HEIGHT: Record<string, number> = { low: 0.55, medium: 0.85, high: 1.15, towering: 1.5 }
 const PACE: Record<string, number> = { slow: 0.7, normal: 1, fast: 1.3 }
 const GLOW: Record<string, number> = { soft: 0.6, normal: 1, strong: 1.4 }
@@ -256,6 +258,7 @@ export const register: Register = (on, options) => {
     speed: pick(PACE, options.pace, 1),
     exposure: pick(BRIGHTNESS, options.brightness, 0.9),
     glow: pick(GLOW, options.glow, 1),
+    tech: pick(ENGINE, options.engine, 0),
     // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
     // haze; +16 light and +64 dark when the mode is forced; +8 cold cache is
     // added when drawing.
