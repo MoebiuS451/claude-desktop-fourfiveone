@@ -40,14 +40,16 @@ The four glass settings, from `transparent` to `frosted`, in dark (midnight) and
 
 ## Install
 
-Requirements: Claude Code, through the Claude desktop app or the CLI. The repository is public: no GitHub account is needed. The plugin is named `desktop-fourfiveone`; its marketplace is this repository, `MoebiuS451/claude-desktop-fourfiveone`.
+Requirements: Claude Code, through the Claude desktop app or the CLI. The repository is public: no GitHub account is needed. The plugin is named `desktop-fourfiveone`; it is listed, with the other Desktop themes, in the `moebius451` marketplace, `MoebiuS451/claude-plugins`.
+
+Already installed from this repository's own marketplace (`desktop-fourfiveone@desktop-fourfiveone`)? It keeps working and updating; to move to `moebius451`, uninstall it, then install as below (your settings are kept by the plugin's name).
 
 ### In the Claude desktop app (Code tab)
 
 `/plugin` does not run in the desktop app's prompt box: install through the app's menus.
 
 1. Click **+** next to the prompt box, then **Plugins**.
-2. Choose **Add marketplace** and enter `MoebiuS451/claude-desktop-fourfiveone`.
+2. Choose **Add marketplace** and enter `MoebiuS451/claude-plugins`.
 3. Choose **Add plugin**, then **desktop-fourfiveone**, and accept the user scope.
 4. Quit the app completely (including its notification-area icon) and reopen it: each thread keeps the plugin version it started with.
 
@@ -56,13 +58,13 @@ Requirements: Claude Code, through the Claude desktop app or the CLI. The reposi
 1. Add the marketplace:
 
 ```
-claude plugin marketplace add MoebiuS451/claude-desktop-fourfiveone
+claude plugin marketplace add MoebiuS451/claude-plugins
 ```
 
 2. Install the plugin (user scope):
 
 ```
-claude plugin install desktop-fourfiveone@desktop-fourfiveone
+claude plugin install desktop-fourfiveone@moebius451
 ```
 
 3. Check:
@@ -71,24 +73,24 @@ claude plugin install desktop-fourfiveone@desktop-fourfiveone
 claude plugin list
 ```
 
-Expected: `desktop-fourfiveone@desktop-fourfiveone`, `Scope: user`, `Status: enabled`.
+Expected: `desktop-fourfiveone@moebius451`, `Scope: user`, `Status: enabled`.
 
 4. Quit the Claude app completely and reopen it, or start a new terminal session.
 
 Installed at the user scope from a terminal, the mod also loads in the desktop app's threads.
 
-**Inside a Claude Code terminal session**, the same in one line: `/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-desktop-fourfiveone`. If you use the two `/plugin` commands instead (`/plugin marketplace add …`, then `/plugin install …`), send them **one at a time**: wait for the first to finish (answer `y` to *Add marketplace?*); pasted together, the second line is not run.
+**Inside a Claude Code terminal session**, the same in one line: `/plugin install desktop-fourfiveone --marketplace MoebiuS451/claude-plugins`. If you use the two `/plugin` commands instead (`/plugin marketplace add …`, then `/plugin install …`), send them **one at a time**: wait for the first to finish (answer `y` to *Add marketplace?*); pasted together, the second line is not run.
 
-Use one background mod at a time: turn off any other background theme.
+Use one background mod at a time: turn off any other background theme (such as matrix-rain).
 
 ### Update
 
 ```
-claude plugin marketplace update desktop-fourfiveone
+claude plugin marketplace update moebius451
 ```
 
 ```
-claude plugin update desktop-fourfiveone@desktop-fourfiveone
+claude plugin update desktop-fourfiveone@moebius451
 ```
 
 Then restart the app. The **Update** button on the plugin's page in the desktop app compares with the local copy of the marketplace, not with GitHub: it stays greyed out until the first command above has run.
@@ -101,8 +103,8 @@ For a third-party marketplace, automatic updates are off by default. To turn the
 {
   "env": { "FORCE_AUTOUPDATE_PLUGINS": "1" },
   "extraKnownMarketplaces": {
-    "desktop-fourfiveone": {
-      "source": { "source": "github", "repo": "MoebiuS451/claude-desktop-fourfiveone" },
+    "moebius451": {
+      "source": { "source": "github", "repo": "MoebiuS451/claude-plugins" },
       "autoUpdate": true
     }
   }
@@ -114,7 +116,7 @@ For a third-party marketplace, automatic updates are off by default. To turn the
 ### Uninstall
 
 ```
-claude plugin uninstall desktop-fourfiveone@desktop-fourfiveone
+claude plugin uninstall desktop-fourfiveone@moebius451
 ```
 
 ## Settings
