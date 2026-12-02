@@ -17,15 +17,17 @@ import {
 import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
 
 const v = values({
-  flags: [0, 1023],  // +1 embers, +2 pointer, +4 context gauge, +8 cold cache, +16 light forced, +32 heat haze, +64 dark forced,
-                     // +128 thinking, +256 answering, +512 flips at each tool call (the shader times the rise and fall)
+  flags: [0, 127],   // +1 embers, +2 pointer, +4 context gauge, +8 cold cache, +16 light forced, +32 heat haze, +64 dark forced
   fill: [0, 1.2],    // context vs relaunch threshold (1 = 451 °F)
   // The app rounds each value to 10 bits of its range: packed values stay small
   flame: [0, 39],    // palette (0 pyre, 1 salamander, 2 phoenix, 3 gas, 4 chemical) + 5 x muted + 10 x engine
   height: [0.3, 1.8],
   speed: [0.4, 1.6],
-  exposure: [0.3, 1.6],
-  glow: [0, 1.6],
+  shine: [0, 8],     // glow (0 soft, 1 normal, 2 strong) + 3 x brightness (0 dim, 1 normal, 2 bright)
+  // Claude at work: 0 idle, 1 thinking or calling tools, 0.55 writing, 2 for a
+  // moment at each tool call. The app eases values, so this one stays alone and
+  // means something at every step between two states.
+  mind: [0, 2],
   kilo: [0, 1023],   // the context in thousands of tokens (the °F reading), exact at 10 bits
 })
 
@@ -35,6 +37,11 @@ const SIMH = 0.62    // the share of the window's height it covers, from the bot
 const JACOBI = 16
 
 const flag = (k: number) => mod(floor(floor(v.flags + 0.5) / k), 2)
+const glowK = () => 0.6 + 0.4 * mod(floor(v.shine + 0.5), 3)
+const exposureK = () => {
+  const b = floor(floor(v.shine + 0.5) / 3)
+  return b < 0.5 ? 0.65 : b < 1.5 ? 0.9 : 1.2
+}
 // engine: 0 tongues (A), 1 particles (B), 2 volume (D), 3 tongues + particles
 const look = () => floor(v.flame + 0.5)
 const code = () => mod(look(), 10)
@@ -347,22 +354,17 @@ const volume = buffer({ scale: 0.28, float: 16, filter: 'linear' }, p => {
 })
 
 // Glow: the flame's light at a quarter of the sharpness, mipmapped (bloom)
-// Claude at work, one texel: x the halo's glow, y the seconds since the turn began,
-// z the tool bit last seen, w the knock of the last tool call. The mod sends only
-// the phase; the rise (about 1.5 s), the slower fall and the knocks are timed here.
+// Claude at work, one texel: x the halo's glow, y the seconds the turn has run.
+// The rise (about 1.5 s), the slower fall and the growth are timed here.
 const mind: Buffer = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p => {
   const me = vec4(mind.at(vec2(0, 0)))
   const h = dt > 0 ? min(dt, 0.1) : 0.033
-  const thinking = flag(128)
-  const busy = max(thinking, flag(256))
-  const tb = flag(512)
-  const since = busy > 0.5 ? me.y + h : 0
-  // brighter the longer it works, full after about 30 s; answering burns lower
-  const goal = busy * (0.4 + 0.6 * smoothstep(0, 30, since)) * mix(0.55, 1, thinking)
+  const m = min(v.mind, 1)
+  const since = m > 0.25 ? me.y + h : 0
+  // brighter the longer it works, full after about 30 s
+  const goal = m * (0.5 + 0.5 * smoothstep(0, 30, since))
   const glow = me.x + (goal - me.x) * (1 - exp(-h / (goal > me.x ? 0.5 : 2.2)))
-  // a knock at each tool call: sharp attack, gone in about a second
-  const knock = abs(tb - me.z) > 0.5 ? 1 : me.w * exp(-h / 0.35)
-  return first ? vec4(0, 0, tb, 0) : vec4(glow, since, tb, knock)
+  return first ? vec4(0) : vec4(glow, since, 0, 0)
 })
 
 const bloom = buffer({ scale: 0.25, filter: 'mipmap' }, p => {
@@ -531,28 +533,28 @@ const fire = picture(px => {
   const sparks = vec3(embers(uv, aspect, tt, hgt) * (flag(1) * mix(1, 0.6, cold)))
   const pg = vec4(pages(uv, aspect))
   const flames = vec3((eB + eM) * useA() + wisps.sample(uv).rgb * useB() + volume.sample(huv).rgb)
-  let em = vec3((flames + eR) + glow * v.glow + sparks)
+  let em = vec3((flames + eR) + glow * glowK() + sparks)
 
   // Claude at work: a warm light around the prompt box and up the sides of the
   // conversation, rising while Claude thinks, lower while it answers, a short
   // knock on the box's edge at each tool call. Steady, never breathing.
   const st = vec4(mind.at(vec2(0, 0)))
-  const cp = vec4(composer)
+  const cp = vec4(composer.z - composer.x > 0.01 ? composer : vec4(0.3, 0.03, 0.7, 0.13))
   const boxL = cp.x * size.x
   const boxR = cp.z * size.x
   const boxB = cp.y * size.y
   const boxT = cp.w * size.y
-  const hasBox = step(40, boxR - boxL)
+  const hasBox = 1
   const boxC = vec2((boxL + boxR) * 0.5, (boxB + boxT) * 0.5)
   const boxH = vec2((boxR - boxL) * 0.5, (boxT - boxB) * 0.5)
   const qb = vec2(abs(vec2(px.point - boxC)) - boxH + vec2(14, 14))
   const dBox = length(max(qb, vec2(0, 0))) + min(max(qb.x, qb.y), 0) - 14
-  const aura = exp(-max(dBox, 0) / 34) * smoothstep(-6, 2, dBox)
+  const aura = exp(-max(dBox, 0) / 60) * smoothstep(-6, 2, dBox)
   const edgeLine = exp(-abs(dBox) / 5)
   const aside = max(boxL - px.point.x, px.point.x - boxR)
-  const flank = exp(-abs(aside) / 70) * mix(0.3, 1, step(0, aside)) * exp(-max(px.point.y - boxT, 0) / (0.45 * size.y))
-  const mindA = hasBox * (st.x * (aura * 0.55 + flank * 0.3) + st.w * edgeLine * 0.5)
-  em = vec3(em + blackbody(1300 + 900 * st.x + 700 * st.w) * (mindA * 0.4))
+  const flank = exp(-abs(aside) / 120) * mix(0.3, 1, step(0, aside)) * exp(-max(px.point.y - boxT, 0) / (0.45 * size.y))
+  const mindA = hasBox * (st.x * (aura * 0.55 + flank * 0.3) + clamp(v.mind - 1, 0, 1) * edgeLine * 0.5)
+  em = vec3(em + blackbody(1300 + 900 * st.x + 700 * clamp(v.mind - 1, 0, 1)) * (mindA * 1.2))
 
   // Context gauge, II: the burn front along the bottom edge, at fill across;
   // past the threshold the whole edge is alight
@@ -572,7 +574,7 @@ const fire = picture(px => {
 
   // Filmic tone map of the light, then laid over the ground: added on the night,
   // over the paper with its own shadow (light on white would vanish)
-  const ec = vec3(em * v.exposure)
+  const ec = vec3(em * exposureK())
   const tm = vec3(pow(clamp((ec * (ec * 2.51 + 0.03)) / (ec * (ec * 2.43 + 0.59) + 0.14), 0, 1), vec3(0.4545)))
   const lum = dot(tm, vec3(0.2126, 0.7152, 0.0722))
   const cover = clamp(lum * 2.4, 0, 0.97) * light
