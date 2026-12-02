@@ -11,7 +11,7 @@
 // halo behind the fire, a burn front along the bottom edge and a reading in
 // degrees Fahrenheit, 451 being the thread's relaunch threshold.
 import {
-  normalize, abs, buffer, cos, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
+  normalize, abs, buffer, cos, fwidth, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
   shader, shapes, sin, size, smoothstep, sqrt, step, table, time, turn, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
@@ -467,7 +467,7 @@ function reading(pt: V2, x0: number, y0: number, u: number, value: number): numb
 // its top lines lit (lit, 0 to 1, glowing at glow), scaled by k. Returns the
 // paper left (x), the glow of its burn rim and lit lines (y), the char above the
 // rim (z) and its print (w).
-function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: number, t: number, lit: number, glow: number, k: number, framed: number): V4 {
+function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: number, t: number, lit: number, glow: number, k: number, framed: number, seed: number): V4 {
   const d = vec2((uv.x - xc) * aspect, uv.y - yc)
   const q = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
   const hw = 0.05 * k * (1 - 0.3 * b)
@@ -480,16 +480,34 @@ function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: num
   const burning = b > 0 ? 1 : 0
   const rim = inside * exp(-pow((up - line) / 0.045, 2)) * burning
   const char = inside * left * smoothstep(line + 0.2, line, up) * burning
-  // 15 lines of print inside the margins, words of uneven length
-  const row = ((q.y + hh) / (hh * 2)) * 15
+  // 24 lines of print inside the margins: a stroke about one pixel thick, kept
+  // smooth however the page turns; words of uneven length with real spaces,
+  // short last lines of paragraphs and indented first lines
+  const NL = 24
+  const row = ((q.y + hh) / (hh * 2)) * NL
   const ln = floor(row)
-  const band = smoothstep(0.22, 0.13, abs(fract(row) - 0.5))
-  const words = smoothstep(0.32, 0.4, noise2((q.x / k) * 150 + ln * 17.3, ln * 3.1))
-  const glyphs = 0.55 + 0.45 * noise2((q.x / k) * 900, (q.y / k) * 700)
+  const fw = max(fwidth(row), 0.0001)
+  const half = clamp(0.55 * fw, 0.16, 0.3)
+  const band = smoothstep(half + 0.5 * fw, half - 0.5 * fw, abs(fract(row) - 0.5))
+  const u = (q.x + hw * 0.8) / (hw * 1.6)
+  const fu = max(fwidth(u), 0.0001)
+  const wc = u * 10
+  const cell = floor(wc)
+  const f = fract(wc)
+  const wlen = 0.5 + 0.42 * h3(cell + seed, ln, 31)
+  const fwc = fu * 10
+  const word = smoothstep(0, fwc, f) * smoothstep(wlen + 0.5 * fwc, wlen - 0.5 * fwc, f)
+  const ends = h3(ln, seed, 32) < 0.17 ? 1 : 0
+  const after = h3(ln + 1, seed, 32) < 0.17 ? 1 : 0
+  const stop = ends > 0.5 ? 0.25 + 0.5 * h3(ln, seed, 33) : 1.02
+  const start = after > 0.5 ? 0.07 : -0.02
+  const span = smoothstep(start, start + fu, u) * smoothstep(stop, stop - fu, u)
+  const glyphs = 0.6 + 0.4 * noise2(u * 70 + seed, ln * 7.3)
   const margin = smoothstep(hw * 0.84, hw * 0.78, abs(q.x)) * smoothstep(-hh * 0.86, -hh * 0.8, q.y) * smoothstep(hh * 0.8, hh * 0.74, q.y)
-  const ink = band * words * margin
+  const ink = band * word * span * margin
   // reading order: the top line first, each fading in over its own share
-  const shown = smoothstep(14 - ln, 15 - ln, lit * 15)
+  const rank = NL - 1 - ln
+  const shown = smoothstep(rank, rank + 1, lit * NL)
   // its edge shaded (framed 1), so the page still shows over the paper in light mode
   const edge = framed * max(smoothstep(hw * 0.9, hw, abs(q.x)), smoothstep(hh * 0.92, hh, abs(q.y))) * 0.55
   return vec4(inside * left, rim + inside * left * ink * shown * glow, char, inside * max(ink * glyphs, edge))
@@ -507,7 +525,7 @@ function pages(uv: V2, aspect: number): V4 {
     const xc = ptr.where.x + 0.015 * sin(t * 7)
     const a = 0.45 * sin(t * 6 + ptr.where.x * 20) * (1 - drop) + 0.2
     const b = clamp((t - 0.35) / 0.85, 0, 1)
-    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 0)) * on))
+    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 0, floor(ptr.where.x * 977))) * on))
   }
   return out
 }
@@ -522,7 +540,7 @@ function flyers(uv: V2, aspect: number): V4 {
     const on = (st.y > -0.5 ? 1 : 0) * smoothstep(0.02, 0.09, st.y) * smoothstep(0.92, 0.78, st.y) * 0.8
     const xc = st.x + 0.03 * sin(time * (0.55 + 0.13 * i) + i * 2.1)
     const a = 0.3 * sin(time * (0.45 + 0.1 * i) + i * 1.7) + st.w * 2.4 * sin(time * 2.6 + i)
-    out = vec4(max(out, vec4(sheet(uv, aspect, xc, st.y, a, st.w, time + i, st.z, 0.7 + 1.2 * knock, 0.55 + 0.08 * i, 0)) * on))
+    out = vec4(max(out, vec4(sheet(uv, aspect, xc, st.y, a, st.w, time + i, st.z, 0.7 + 1.2 * knock, 0.55 + 0.08 * i, 0, i * 13 + floor(st.x * 977))) * on))
   }
   return out
 }
