@@ -13,7 +13,7 @@ English | [Français](README.fr.md)
 
 ![Four views: the dark midnight thread over the fire; the light vellum thread over a page scorched along its lower edge; the tongues+particles engine; the volume engine](docs/preview.png?v=2026-12-01b)
 
-![The fire in motion](docs/preview-animated.gif?v=2026-12-01b)
+![The fire in motion: pages rise on the hot air while Claude works, then fall back and burn](docs/preview-animated.gif?v=2026-12-02)
 
 **Try it in a browser**: [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) runs the same shader live in a page, with the pointer, dark by default (`?mode=light` for the light mode, `?mode=auto` to follow the system); a scripted turn every 50 s shows Claude at work (`?think=0` stops it).
 

@@ -13,7 +13,7 @@
 
 ![Quatre vues : le fil sombre midnight au-dessus du feu ; le fil clair vellum sur une page roussie en bas ; moteur tongues+particles ; moteur volume](docs/preview.png?v=2026-12-01b)
 
-![Le feu en mouvement](docs/preview-animated.gif?v=2026-12-01b)
+![Le feu en mouvement : des pages montent dans l'air chaud pendant que Claude travaille, puis retombent et brûlent](docs/preview-animated.gif?v=2026-12-02)
 
 **L'essayer dans un navigateur** : [web-version/index.html](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html) fait tourner le même shader en direct dans une page, avec le pointeur, en mode sombre par défaut (`?mode=light` pour le mode clair, `?mode=auto` pour suivre le système) ; un tour simulé toutes les 50 s montre Claude au travail (`?think=0` l'arrête).
 
