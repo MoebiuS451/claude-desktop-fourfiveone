@@ -467,7 +467,7 @@ function reading(pt: V2, x0: number, y0: number, u: number, value: number): numb
 // its top lines lit (lit, 0 to 1, glowing at glow), scaled by k. Returns the
 // paper left (x), the glow of its burn rim and lit lines (y), the char above the
 // rim (z) and its print (w).
-function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: number, t: number, lit: number, glow: number, k: number): V4 {
+function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: number, t: number, lit: number, glow: number, k: number, framed: number): V4 {
   const d = vec2((uv.x - xc) * aspect, uv.y - yc)
   const q = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
   const hw = 0.05 * k * (1 - 0.3 * b)
@@ -490,8 +490,8 @@ function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: num
   const ink = band * words * margin
   // reading order: the top line first, each fading in over its own share
   const shown = smoothstep(14 - ln, 15 - ln, lit * 15)
-  // its edge shaded, so the page still shows over the paper in light mode
-  const edge = max(smoothstep(hw * 0.9, hw, abs(q.x)), smoothstep(hh * 0.92, hh, abs(q.y))) * 0.55
+  // its edge shaded (framed 1), so the page still shows over the paper in light mode
+  const edge = framed * max(smoothstep(hw * 0.9, hw, abs(q.x)), smoothstep(hh * 0.92, hh, abs(q.y))) * 0.55
   return vec4(inside * left, rim + inside * left * ink * shown * glow, char, inside * max(ink * glyphs, edge))
 }
 
@@ -507,7 +507,7 @@ function pages(uv: V2, aspect: number): V4 {
     const xc = ptr.where.x + 0.015 * sin(t * 7)
     const a = 0.45 * sin(t * 6 + ptr.where.x * 20) * (1 - drop) + 0.2
     const b = clamp((t - 0.35) / 0.85, 0, 1)
-    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1)) * on))
+    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 1)) * on))
   }
   return out
 }
@@ -522,7 +522,7 @@ function flyers(uv: V2, aspect: number): V4 {
     const on = (st.y > -0.5 ? 1 : 0) * smoothstep(0.02, 0.09, st.y) * smoothstep(0.92, 0.78, st.y) * 0.8
     const xc = st.x + 0.03 * sin(time * (0.55 + 0.13 * i) + i * 2.1)
     const a = 0.3 * sin(time * (0.45 + 0.1 * i) + i * 1.7) + st.w * 2.4 * sin(time * 2.6 + i)
-    out = vec4(max(out, vec4(sheet(uv, aspect, xc, st.y, a, st.w, time + i, st.z, 0.7 + 1.2 * knock, 0.55 + 0.08 * i)) * on))
+    out = vec4(max(out, vec4(sheet(uv, aspect, xc, st.y, a, st.w, time + i, st.z, 0.7 + 1.2 * knock, 0.55 + 0.08 * i, 0)) * on))
   }
   return out
 }
