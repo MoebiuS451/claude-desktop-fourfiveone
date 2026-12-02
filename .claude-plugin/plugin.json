@@ -22,6 +22,6 @@
     "embers": { "type": "boolean", "title": "Embers", "description": "Sparks rising from the fire.", "default": true },
     "haze": { "type": "boolean", "title": "Heat haze", "description": "The air above the flames trembles.", "default": true },
     "pointer": { "type": "boolean", "title": "Pointer effects", "description": "Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a printed book page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands.", "default": true },
-    "halo": { "type": "boolean", "title": "Claude at work", "description": "While Claude thinks or calls tools, a warm light rises around the prompt box and up the sides of the conversation, brighter the longer it works; it settles lower while Claude writes and fades when the turn ends. Each tool call gives the box's edge a short knock.", "default": true }
+    "thinking": { "type": "boolean", "title": "Claude at work", "description": "While Claude thinks or calls tools, printed pages rise from the fire on the hot air, their lines lighting one by one, more of them the longer it works; each tool call lifts them. When Claude writes or stops, they fall back and burn.", "default": true }
   }
 }

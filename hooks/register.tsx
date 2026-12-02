@@ -269,7 +269,7 @@ export const register: Register = (on, options) => {
     embers: ['on', 'off'],
     haze: ['on', 'off'],
     pointer: ['on', 'off'],
-    halo: ['on', 'off'],
+    thinking: ['on', 'off'],
   }
   let tune: Record<string, string> = {}
   // Preview only, never stored: force the cold cache, or a context fill (0 to 1.2)
@@ -358,7 +358,7 @@ export const register: Register = (on, options) => {
   }
 
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined && on_('halo')) {
+    if (e.agentId === undefined && on_('thinking')) {
       if (toPhase(1)) {
         $.ui.invalidate('ui.render')
       }
@@ -393,7 +393,7 @@ export const register: Register = (on, options) => {
       if (s.done) {
         return s.value
       }
-      if (main && on_('halo')) {
+      if (main && on_('thinking')) {
         const kind = s.value.kind
         if (kind === 'thinking') {
           if (toPhase(1)) {
@@ -534,7 +534,7 @@ export const register: Register = (on, options) => {
       coldForce = value === 'on' ? 1 : value === 'off' ? 0 : undefined
       text = `Cold cache: ${value === 'on' || value === 'off' ? value : 'auto'}.`
     } else if (key === 'think') {
-      // Preview of the halo, this session only: hold a phase, or knock once
+      // Preview of the flying pages, this session only: hold a phase, or knock once
       if (value === 'demo') {
         // The whole cycle in 36 s: thinking (growing), three tool calls, the
         // answer, the fall, then back to live. A new demo cancels the last one.
@@ -569,8 +569,8 @@ export const register: Register = (on, options) => {
         phaseForce = value === 'on' ? 1 : value === 'answer' ? 2 : value === 'off' ? 0 : undefined
       }
       text = value === 'demo'
-        ? 'Halo demo, 36 s: thinking from 0 s, tool calls at 6, 9 and 12 s, answering from 22 s, turn over at 28 s, live again at 36 s.'
-        : `Halo: ${phaseForce === undefined ? 'live' : ['off', 'thinking', 'answering'][phaseForce]}${value === 'tool' ? ', a tool call' : ''}.`
+        ? 'Pages demo, 36 s: thinking from 0 s, tool calls at 6, 9 and 12 s, answering from 22 s, turn over at 28 s, live again at 36 s.'
+        : `Pages: ${phaseForce === undefined ? 'live' : ['off', 'thinking', 'answering'][phaseForce]}${value === 'tool' ? ', a tool call' : ''}.`
     } else if (key === 'fill') {
       const n = Number(value)
       fillForce = value === 'auto' || value === '' || !Number.isFinite(n) ? undefined : Math.min(Math.max(n, 0), 1.2)
@@ -604,7 +604,7 @@ export const register: Register = (on, options) => {
     // The shader draws the whole scene; the still picture shows alone under Reduce
     // Motion, on an app without shaders, or when the shader is refused.
     return (
-      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8, mind: on_('halo') || phaseForce !== undefined ? (knocking ? 2 : [0, 1, 0.55][phaseForce ?? phase] ?? 0) : 0 }}>
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8, mind: on_('thinking') || phaseForce !== undefined ? (knocking ? 2 : [0, 1, 0.55][phaseForce ?? phase] ?? 0) : 0 }}>
         <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
       </Shader>
     )
