@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Desktop FourFiveOne — maquette du texte des pages</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 32px 48px; background: #14161c; color: #e8e4da; font: 14px/1.45 Georgia, 'Times New Roman', serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: normal; }
+  h2 { font-size: 17px; margin: 34px 0 6px; font-weight: normal; color: #f0b070; }
+  p.lead { margin: 0 0 18px; color: #b9b3a6; max-width: 70em; }
+  table { border-collapse: separate; border-spacing: 14px 10px; margin-left: -14px; }
+  th { font-weight: normal; color: #b9b3a6; text-align: left; font-size: 13px; vertical-align: bottom; }
+  td.label { width: 210px; vertical-align: top; padding-top: 6px; }
+  td.label b { display: block; font-weight: normal; color: #f2ede2; font-size: 15px; }
+  td.label span { color: #9f998d; font-size: 12.5px; }
+  canvas { display: block; border-radius: 3px; }
+  canvas.zoom { image-rendering: pixelated; }
+  .note { color: #9f998d; font-size: 12.5px; max-width: 70em; }
+</style>
+</head>
+<body>
+<h1>Texte des pages : variantes de rendu</h1>
+<p class="lead">Chaque vignette est dessinée à la taille réelle du fond, pour une fenêtre d'environ 1 000 px de haut : une page volante fait environ 60 × 80 px, la page du clic environ 100 × 132 px. La dernière colonne agrandit la page du clic trois fois, pixels visibles. Les pages sont inclinées de 8° pour montrer le lissage du trait.</p>
+
+<h2>1. Espacement des mots et texture</h2>
+<table id="t1"></table>
+
+<h2>2. Page du clic en mode clair : la rendre visible sans tour gris</h2>
+<p class="note">Sur le papier du mode clair, une page crème sans tour se confond avec le fond : seuls son texte et son bord qui brûle la distinguent. Trois options, toutes avec le texte de la variante B.</p>
+<table id="t2"></table>
+
+<script>
+// Same layout rules as sheet() in hooks/fire-shader.ts, drawn with rectangles.
+function rng(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const NIGHT = '#070a12'
+const PAPER_BG = '#f0e9da'
+const CREAM = '#ede6d1'
+const COOL = '#f7f6f2'
+const INK = [43, 38, 33]
+
+// Lines of one page: an array of [x, w] segments per row (in page pixels)
+function layout(variant, W, H, seed) {
+  const r = rng(seed)
+  const NL = 24
+  const pitch = H / NL
+  const x0 = W * 0.1, x1 = W * 0.9, tw = x1 - x0
+  const rows = []
+  const lw = Math.max(pitch * 0.5, 1.2)       // average letter width
+  for (let ln = 0; ln < NL; ln++) {
+    const y = (ln + 0.5) * pitch
+    if (y < H * 0.08 || y > H * 0.92) continue
+    rows.push({ y, segs: [] })
+  }
+  let indent = false
+  for (const row of rows) {
+    const ends = r() < 0.17
+    const stop = ends ? tw * (0.25 + 0.5 * r()) : tw
+    const start = indent ? tw * 0.07 : 0
+    indent = ends
+    if (variant === 'A') {
+      for (let c = 0; c < 10; c++) {
+        const wlen = 0.5 + 0.42 * r()
+        let a = c * tw / 10, b = a + wlen * tw / 10
+        a = Math.max(a, start); b = Math.min(b, stop)
+        if (b > a) row.segs.push([x0 + a, b - a, 1])
+      }
+      continue
+    }
+    // B, C, D: words from letter counts, one letter's space between them
+    const words = []
+    let used = start
+    for (;;) {
+      const n = 1 + Math.floor(Math.pow(r(), 1.4) * 9)
+      const w = n * lw
+      if (used + w > stop) break
+      words.push([used, w, n])
+      used += w + lw * (variant === 'D' ? 0.9 : 1)
+    }
+    if (variant !== 'C' && !ends && words.length > 1) {
+      const last = words[words.length - 1]
+      const spare = stop - (last[0] + last[1])
+      words.forEach((wd, i) => { wd[0] += spare * i / (words.length - 1) })
+    }
+    for (const [a, w, n] of words) row.segs.push([x0 + a, w, n])
+  }
+  return { rows, pitch, lw }
+}
+
+function drawPage(ctx, cx, cy, W, H, angle, variant, seed, paper, shadow) {
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.rotate(angle * Math.PI / 180)
+  ctx.translate(-W / 2, -H / 2)
+  if (shadow) {
+    ctx.shadowColor = shadow.color
+    ctx.shadowBlur = shadow.blur
+    ctx.shadowOffsetX = shadow.dx
+    ctx.shadowOffsetY = shadow.dy
+  }
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, W, H)
+  ctx.shadowColor = 'transparent'
+  const { rows, pitch, lw } = layout(variant, W, H, seed)
+  const thick = Math.min(Math.max(1.1, pitch * 0.32), pitch * 0.6)
+  const r = rng(seed * 7 + 3)
+  for (const row of rows) {
+    for (const [x, w, n] of row.segs) {
+      if (variant === 'D') {
+        // letters: small gaps, an ascender now and then
+        for (let k = 0; k < n; k++) {
+          const a = 0.55 + 0.45 * r()
+          const tall = r() < 0.22 ? 0.7 : 0
+          ctx.fillStyle = `rgba(${INK},${0.85 * a})`
+          ctx.fillRect(x + k * lw, row.y - thick / 2 - tall, lw * 0.82, thick + tall)
+        }
+      } else {
+        const a = 0.6 + 0.4 * r()
+        ctx.fillStyle = `rgba(${INK},${0.85 * a})`
+        ctx.fillRect(x, row.y - thick / 2, w, thick)
+      }
+    }
+  }
+  ctx.restore()
+}
+
+function tile(w, h, bg, draw, zoom = 1) {
+  const c = document.createElement('canvas')
+  c.width = w; c.height = h
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, h)
+  draw(ctx)
+  if (zoom === 1) return c
+  const z = document.createElement('canvas')
+  z.width = w * zoom; z.height = h * zoom
+  z.className = 'zoom'
+  const zc = z.getContext('2d')
+  zc.imageSmoothingEnabled = false
+  zc.drawImage(c, 0, 0, w * zoom, h * zoom)
+  return z
+}
+
+const VARIANTS = [
+  ['A', 'A — actuelle', 'dix mots par ligne, espaces de 8 à 50 % : le rythme est irrégulier'],
+  ['B', 'B — justifiée', 'mots de 1 à 9 lettres, une espace d\'une lettre, lignes alignées des deux côtés comme dans un livre'],
+  ['C', 'C — fer à gauche', 'mêmes mots et espaces fixes, bord droit irrégulier'],
+  ['D', 'D — justifiée, lettres', 'comme B, avec la trace des lettres : petits blancs, quelques hampes'],
+]
+
+const t1 = document.getElementById('t1')
+t1.innerHTML = '<tr><th></th><th>Volante, nuit</th><th>Volante, papier</th><th>Clic, nuit</th><th>Clic, papier</th><th>Clic, ×3</th></tr>'
+VARIANTS.forEach(([v, name, desc], i) => {
+  const tr = document.createElement('tr')
+  tr.innerHTML = `<td class="label"><b>${name}</b><span>${desc}</span></td>`
+  const cells = [
+    tile(110, 120, NIGHT, ctx => drawPage(ctx, 55, 60, 60, 80, -8, v, 11 + i, CREAM)),
+    tile(110, 120, PAPER_BG, ctx => drawPage(ctx, 55, 60, 60, 80, -8, v, 11 + i, CREAM)),
+    tile(160, 170, NIGHT, ctx => drawPage(ctx, 80, 85, 100, 132, 8, v, 21 + i, CREAM)),
+    tile(160, 170, PAPER_BG, ctx => drawPage(ctx, 80, 85, 100, 132, 8, v, 21 + i, CREAM)),
+    tile(110, 70, NIGHT, ctx => drawPage(ctx, 80, 85 - 30, 100, 132, 8, v, 21 + i, CREAM), 3),
+  ]
+  for (const c of cells) {
+    const td = document.createElement('td')
+    td.appendChild(c)
+    tr.appendChild(td)
+  }
+  t1.appendChild(tr)
+})
+
+const LIGHT = [
+  ['1 — sans tour (état actuel)', 'crème sur papier crème', CREAM, null],
+  ['2 — ombre portée douce', 'la page flotte au-dessus du papier, comme une vraie feuille', CREAM, { color: 'rgba(70,45,20,0.38)', blur: 7, dx: 2, dy: 4 }],
+  ['3 — papier plus blanc et froid, ombre légère', 'contraste de teinte avec le papier chaud, ombre discrète', COOL, { color: 'rgba(70,45,20,0.22)', blur: 5, dx: 1, dy: 2 }],
+]
+const t2 = document.getElementById('t2')
+t2.innerHTML = '<tr><th></th><th>Clic, papier</th><th>Volante, papier</th><th>Clic, nuit (inchangé)</th></tr>'
+LIGHT.forEach(([name, desc, paper, sh], i) => {
+  const tr = document.createElement('tr')
+  tr.innerHTML = `<td class="label"><b>${name}</b><span>${desc}</span></td>`
+  const cells = [
+    tile(170, 180, PAPER_BG, ctx => drawPage(ctx, 85, 88, 100, 132, 8, 'B', 41 + i, paper, sh)),
+    tile(110, 120, PAPER_BG, ctx => drawPage(ctx, 55, 60, 60, 80, -8, 'B', 51 + i, paper, sh)),
+    tile(170, 180, NIGHT, ctx => drawPage(ctx, 85, 88, 100, 132, 8, 'B', 41 + i, paper, sh)),
+  ]
+  for (const c of cells) {
+    const td = document.createElement('td')
+    td.appendChild(c)
+    tr.appendChild(td)
+  }
+  t2.appendChild(tr)
+})
+</script>
+</body>
+</html>

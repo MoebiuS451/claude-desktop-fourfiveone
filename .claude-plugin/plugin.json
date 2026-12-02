@@ -1,7 +1,7 @@
 {
   "name": "desktop-fourfiveone",
   "version": "0.1.12",
-  "description": "Desktop FourFiveOne: fire along the bottom of the Claude desktop app, after Fahrenheit 451: a fluid simulated on the GPU every frame (buoyancy, turbulence, pressure solve), black-body flames in high dynamic range, rising embers, smoke and heat haze, over a blue-black night or a page scorched along its edge. The context gauge is a heat halo, a burn front and a reading of the context in thousands of tokens shown as degrees Fahrenheit (231K reads 231 °F). Released 2026-12-01.",
+  "description": "Desktop FourFiveOne: fire along the bottom of the Claude desktop app, after Fahrenheit 451: a fluid simulated on the GPU every frame (buoyancy, turbulence, pressure solve), black-body flames in high dynamic range, rising embers, smoke and heat haze, over a blue-black night or a page scorched along its edge. The context gauge is a heat halo, a burn front and a reading of the context in thousands of tokens shown as degrees Fahrenheit (231K reads 231 °F). While Claude thinks, printed pages rise on the hot air, their lines lighting one by one; they fall back and burn when it answers. Released 2026-12-02.",
   "author": { "name": "Olivier BERTHIER Msc" },
   "homepage": "https://github.com/MoebiuS451/claude-desktop-fourfiveone",
   "repository": "https://github.com/MoebiuS451/claude-desktop-fourfiveone",

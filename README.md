@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
 [![Claude Code mod](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-0.1.11-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.1.12-blue.svg)](.claude-plugin/plugin.json)
 [![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#install)
 [![Light + dark](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#light-and-dark)
 
@@ -25,7 +25,8 @@ English | [Français](README.fr.md)
 - **Three palettes per mode** for the conversation above the fire, with a glass of adjustable transparency.
 - **The context gauge, in degrees Fahrenheit.** The reading at the bottom right is the thread's context in thousands of tokens: 231K of context reads **231 °F**. A heat halo behind the fire runs from dull red to white heat and a burn front creeps along the bottom edge as the context nears the thread's relaunch threshold (Opus ~250K, Sonnet ~200K, Haiku 70% of the window); past it the halo breathes and the whole edge burns.
 - **Cold cache.** After an hour without a request (the prompt cache's lifetime) the fire banks down to embers and smoke; the next request rekindles it.
-- **The pointer.** Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a printed book page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands. The page and the gust also play in the [web version](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html).
+- **Claude at work.** While Claude thinks or calls tools, printed book pages rise from the fire on the hot air, one every five seconds up to four, their lines catching light one by one from the top as if read; each tool call lifts them. When Claude starts writing or the turn ends, they fall back into the fire and burn. No spinner: the scene itself changes.
+- **The pointer.** Moving the pointer over the lower part of the window blows on the fire: the flames bend and flare along the stroke. A click drops a printed book page from where you clicked: it falls into the fire, burns from its lower edge up, and the fire flares where it lands. The pages are set like a book (justified lines, words and letters) and, in light mode, cast a soft shadow on the paper. The page and the gust also play in the [web version](https://raw.githack.com/MoebiuS451/claude-desktop-fourfiveone/main/web-version/index.html).
 
 ## The conversation over the fire
 
@@ -121,7 +122,7 @@ claude plugin uninstall desktop-fourfiveone@desktop-fourfiveone
 Two ways to change them:
 
 1. **The settings dialog.** Desktop app: click **+** next to the prompt box, **Plugins**, then **desktop-fourfiveone** and its settings; save, then start a new thread. Terminal session: `/plugin`, **Installed**, **desktop-fourfiveone**, **Configure**. From a shell: `claude plugin configure desktop-fourfiveone@desktop-fourfiveone`. These are kept by Claude Code and apply to every new thread.
-2. **The command, live.** In any thread, `/desktop-fourfiveone` lists the settings and their current values; `/desktop-fourfiveone <setting> <value>` changes one at once, for example `/desktop-fourfiveone engine volume`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone veil frosted`. The change is kept by the mod across threads and overrides the dialog until `/desktop-fourfiveone reset`. Two previews last for the thread only: `/desktop-fourfiveone cold on` (the cold cache) and `/desktop-fourfiveone fill 1.05` (the gauge past the threshold). The command also works where the app shows no settings page, such as a mod loaded for one session.
+2. **The command, live.** In any thread, `/desktop-fourfiveone` lists the settings and their current values; `/desktop-fourfiveone <setting> <value>` changes one at once, for example `/desktop-fourfiveone engine volume`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone veil frosted`. The change is kept by the mod across threads and overrides the dialog until `/desktop-fourfiveone reset`. Previews last for the thread only: `/desktop-fourfiveone cold on` (the cold cache), `/desktop-fourfiveone fill 1.05` (the gauge past the threshold), `/desktop-fourfiveone think demo` (a whole turn in 36 s: thinking, three tool calls, the answer; also `think on`, `tool`, `answer`, `off`, `auto`) and `/desktop-fourfiveone drop` (a page dropped from the middle of the window, without the pointer). The command also works where the app shows no settings page, such as a mod loaded for one session.
 
 | Setting (command name) | Values (default in bold) | What it does |
 | :-- | :-- | :-- |
@@ -140,6 +141,7 @@ Two ways to change them:
 | Embers (`embers`) | **on**, off | Rising sparks. |
 | Heat haze (`haze`) | **on**, off | The air above the flames trembles. |
 | Pointer effects (`pointer`) | **on**, off | The pointer blows on the fire; a click drops a page that burns. |
+| Claude at work (`thinking`) | **on**, off | Pages rise while Claude thinks or calls tools, and fall back to burn when it writes. |
 
 ### Light and dark
 
@@ -149,7 +151,7 @@ With `mode` at **auto** (the default) the mod follows the light or dark mode cho
 
 `hooks/fire-shader.ts` is written in the app's shader language and checked by `claude plugin validate`: a float texture of 224 × 112 cells runs 18 times a frame (advection and forces, 16 pressure iterations, projection), a second one carries the smoke, a particle buffer feeds the wisps, a quarter-resolution mipmapped buffer gives the bloom, and the picture composes it all. Weak GPUs show a still vector picture instead (`hooks/scene.ts`), as does Reduce Motion. The shader learns the app's light or dark mode by reading a corner of that picture, whose ground follows the mode.
 
-`hooks/register.tsx` builds the theme with `makeColors`, measures the context against the relaunch threshold, and keeps the time of the last request per session in the mod's store to show the cold cache. It reads the modification time of the session transcript (never its content), and makes no network call, runs no process, writes no file.
+`hooks/register.tsx` builds the theme with `makeColors`, measures the context against the relaunch threshold, keeps the time of the last request per session in the mod's store to show the cold cache, and follows the main turn (thinking, tool calls, text) to send the shader one eased value; a small buffer times the pages' rise and fall. It reads the modification time of the session transcript (never its content), and makes no network call, runs no process, writes no file.
 
 `tools/fire-preview.html` is a WebGL2 copy of the shader (`tech=0` tongues, `1` particles, `2` combustion study, `3` volume, `4` tongues + particles, `k=` the °F reading) for renders outside the app: `fire-shoot.ps1`, `compare.ps1`, `gif-frames.ps1`, `compose.py`; `mockups.ps1` renders the mockups above; `make-web.ps1` builds `web-version/index.html` from it.
 

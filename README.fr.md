@@ -3,7 +3,7 @@
 [![Licence : MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Open Source](https://img.shields.io/badge/Open%20Source-yes-brightgreen.svg)](https://github.com/MoebiuS451/claude-desktop-fourfiveone)
 [![Mod Claude Code](https://img.shields.io/badge/Claude%20Code-mod-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-0.1.11-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.1.12-blue.svg)](.claude-plugin/plugin.json)
 [![Claude desktop](https://img.shields.io/badge/app-Claude%20desktop-555.svg)](#installation)
 [![Clair + sombre](https://img.shields.io/badge/theme-light%20%2B%20dark-8a6d3b.svg)](#clair-et-sombre)
 
@@ -25,7 +25,8 @@
 - **Trois chartes par mode** pour le fil au-dessus du feu, avec un verre à transparence réglable.
 - **La jauge de contexte, en degrés Fahrenheit.** La lecture en bas à droite est le contexte du fil en milliers de tokens : 231K de contexte s'affichent **231 °F**. Un halo de chaleur passe du rouge sombre au blanc et un front de brûlure avance le long du bord inférieur à mesure que le contexte approche du seuil de relance du fil (Opus ~250K, Sonnet ~200K, Haiku 70 % de la fenêtre) ; au-delà, le halo respire et tout le bord brûle.
 - **Cache froid.** Après une heure sans requête (durée de vie du cache), le feu couve sous la braise et la fumée ; la requête suivante le ranime.
-- **Le pointeur.** Déplacer le pointeur sur le bas de la fenêtre souffle sur le feu : les flammes se couchent et s'attisent le long du geste. Un clic lâche une page de livre imprimée à l'endroit cliqué : elle tombe dans le feu, brûle depuis son bord inférieur, et le feu s'embrase là où elle tombe.
+- **Claude au travail.** Pendant que Claude réfléchit ou appelle des outils, des pages de livre imprimées montent du feu dans l'air chaud, une toutes les cinq secondes jusqu'à quatre, leurs lignes s'allumant une à une depuis le haut, comme lues ; chaque appel d'outil les soulève. Quand Claude se met à écrire ou que le tour s'achève, elles retombent dans le feu et brûlent. Aucun indicateur d'attente : la scène elle-même change.
+- **Le pointeur.** Déplacer le pointeur sur le bas de la fenêtre souffle sur le feu : les flammes se couchent et s'attisent le long du geste. Un clic lâche une page de livre imprimée à l'endroit cliqué : elle tombe dans le feu, brûle depuis son bord inférieur, et le feu s'embrase là où elle tombe. Les pages sont composées comme un livre (lignes justifiées, mots et lettres) et, en mode clair, portent une ombre douce sur le papier.
 
 ## Le fil au-dessus du feu
 
@@ -121,7 +122,7 @@ claude plugin uninstall desktop-fourfiveone@desktop-fourfiveone
 Deux façons de les changer :
 
 1. **La boîte de dialogue des réglages.** App desktop : **+** à côté de la zone de saisie, **Plugins**, puis **desktop-fourfiveone** et ses réglages ; enregistrer, puis ouvrir un nouveau fil. Session en terminal : `/plugin`, **Installed**, **desktop-fourfiveone**, **Configure**. Depuis un shell : `claude plugin configure desktop-fourfiveone@desktop-fourfiveone`. Ces réglages sont gardés par Claude Code et valent pour chaque nouveau fil.
-2. **La commande, en direct.** Dans n'importe quel fil, `/desktop-fourfiveone` liste les réglages et leurs valeurs ; `/desktop-fourfiveone <réglage> <valeur>` en change un aussitôt, par exemple `/desktop-fourfiveone engine volume`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone veil frosted`. Le changement est gardé par le mod d'un fil à l'autre et prime sur la boîte de dialogue jusqu'à `/desktop-fourfiveone reset`. Deux aperçus valent pour le fil seulement : `/desktop-fourfiveone cold on` (cache froid) et `/desktop-fourfiveone fill 1.05` (jauge au-delà du seuil). La commande marche aussi là où l'app n'affiche pas de page de réglages, comme un mod chargé pour une seule session.
+2. **La commande, en direct.** Dans n'importe quel fil, `/desktop-fourfiveone` liste les réglages et leurs valeurs ; `/desktop-fourfiveone <réglage> <valeur>` en change un aussitôt, par exemple `/desktop-fourfiveone engine volume`, `/desktop-fourfiveone night kerosene`, `/desktop-fourfiveone veil frosted`. Le changement est gardé par le mod d'un fil à l'autre et prime sur la boîte de dialogue jusqu'à `/desktop-fourfiveone reset`. Des aperçus valent pour le fil seulement : `/desktop-fourfiveone cold on` (cache froid), `/desktop-fourfiveone fill 1.05` (jauge au-delà du seuil), `/desktop-fourfiveone think demo` (un tour complet en 36 s : réflexion, trois appels d'outils, réponse ; aussi `think on`, `tool`, `answer`, `off`, `auto`) et `/desktop-fourfiveone drop` (une page lâchée du milieu de la fenêtre, sans le pointeur). Réglage `thinking` (**on**, off) : les pages de Claude au travail. La commande marche aussi là où l'app n'affiche pas de page de réglages, comme un mod chargé pour une seule session.
 
 Le tableau complet des réglages (nom de commande, valeurs, défauts) est dans le [README anglais](README.md#settings).
 
