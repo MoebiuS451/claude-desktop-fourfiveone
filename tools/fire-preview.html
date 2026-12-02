@@ -39,6 +39,8 @@ uniform float flags, fill, flame, height, speed, exposure, glow, tech, kilo;
 uniform vec4 ptr; // x, y (0..1, y up), last x, last y
 uniform vec4 pinfo; // age, down, live, 0
 uniform vec4 press; // the last press: x, y (0..1, y up), age, 1 while its page lives
+uniform vec4 fly[4]; // Claude at work: four pages (x, y, lines lit, burnt; y < 0 waiting)
+uniform float mind; // 0 idle, 1 thinking, 0.55 writing, 2 at a tool call
 uniform sampler2D flowT, sootT, bloomT, partT, partHDR, combT;
 const float PW = 128.0, PH = 64.0;
 out vec4 outColor;
@@ -234,29 +236,73 @@ float segs(vec2 p, float d){
   for (int k = 0; k < 7; k++){ float on = float((bits >> k) & 1); m = max(m, on*smoothstep(w, w*0.55, dist[k])); }
   return m;
 }
-// The dropped page (hooks/fire-shader.ts pages()): paper left, burn rim, char, fold
-vec4 pageAt(vec2 uv, float aspect){
+// A printed book page (hooks/fire-shader.ts sheet()): paper left, glow of the burn
+// rim and lit lines, char, print. Set like a book: a justified grid of letter cells.
+vec4 sheet(vec2 uv, float aspect, float xc, float yc, float a, float b, float t, float lit, float glow, float k, float seed){
+  vec2 d = vec2((uv.x - xc)*aspect, uv.y - yc);
+  vec2 q = vec2(d.x*cos(a) - d.y*sin(a), d.x*sin(a) + d.y*cos(a));
+  float hw = 0.05*k*(1.0 - 0.3*b), hh = 0.066*k*(1.0 - 0.15*b);
+  float inside = smoothstep(0.0015, -0.0015, max(abs(q.x) - hw, abs(q.y) - hh));
+  float up = (q.y/hh)*0.5 + 0.5 + 0.25*(noise2(q.x*80.0/k + t, q.y*80.0/k) - 0.5);
+  float line = b*1.3 - 0.05;
+  float left = smoothstep(line - 0.015, line + 0.015, up);
+  float burning = b > 0.0 ? 1.0 : 0.0;
+  float rim = inside*exp(-pow((up - line)/0.045, 2.0))*burning;
+  float chr = inside*left*smoothstep(line + 0.2, line, up)*burning;
+  float row = (q.y + hh)/(hh*2.0)*24.0, ln = floor(row);
+  float fw = max(fwidth(row), 0.0001);
+  float halfT = clamp(0.55*fw, 0.16, 0.3);
+  float u = (q.x + hw*0.8)/(hw*1.6);
+  float fu = max(fwidth(u), 0.0001);
+  float lc = u*29.0, cell = floor(lc), lf = fract(lc), fl = fu*29.0;
+  float blank = (h3(cell + seed, ln, 31.0) < 0.2 && h3(cell - 1.0 + seed, ln, 31.0) >= 0.2) ? 1.0 : 0.0;
+  float letter = smoothstep(0.0, fl, lf)*smoothstep(0.82 + 0.5*fl, 0.82 - 0.5*fl, lf)*(1.0 - blank);
+  float tall = h3(cell + seed, ln, 34.0) < 0.22 ? 0.7*fw : 0.0;
+  float off = fract(row) - 0.5;
+  float reach = off > 0.0 ? halfT + tall : halfT;
+  float band = smoothstep(reach + 0.5*fw, reach - 0.5*fw, abs(off));
+  float ends = h3(ln, seed, 32.0) < 0.17 ? 1.0 : 0.0;
+  float after = h3(ln + 1.0, seed, 32.0) < 0.17 ? 1.0 : 0.0;
+  float stop = ends > 0.5 ? 0.25 + 0.5*h3(ln, seed, 33.0) : 1.02;
+  float start = after > 0.5 ? 0.07 : -0.02;
+  float span = smoothstep(start, start + fu, u)*smoothstep(stop, stop - fu, u);
+  float glyphs = 0.55 + 0.45*h3(cell + seed, ln, 35.0);
+  float margin = smoothstep(hw*0.84, hw*0.78, abs(q.x))*smoothstep(-hh*0.86, -hh*0.8, q.y)*smoothstep(hh*0.8, hh*0.74, q.y);
+  float ink = band*letter*span*margin;
+  float shown = smoothstep(23.0 - ln, 24.0 - ln, lit*24.0);
+  return vec4(inside*left, rim + inside*left*ink*shown*glow, chr, inside*ink*glyphs);
+}
+// Its soft shadow on the paper (light mode), shrinking as it burns
+float shade(vec2 uv, float aspect, float xc, float yc, float a, float b, float k){
+  vec2 d = vec2((uv.x - xc)*aspect - 0.002, uv.y - yc + 0.004);
+  vec2 q = vec2(d.x*cos(a) - d.y*sin(a), d.x*sin(a) + d.y*cos(a));
+  vec2 e = abs(q) - vec2(0.05*k, 0.066*k);
+  float sd = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
+  return (1.0 - smoothstep(-0.006, 0.006, sd))*0.38*(1.0 - b);
+}
+// The page a press drops, then the four pages Claude's work lifts (pages(), flyers())
+vec4 pageAt(vec2 uv, float aspect, out float sh){
+  sh = 0.0;
   float t = press.z;
   float on = press.w*(t < 1.3 ? 1.0 : 0.0)*flag(2.0);
   float drop = smoothstep(0.0, 0.5, t);
   float yc = mix(press.y, 0.06, drop*drop), xc = press.x + 0.015*sin(t*7.0);
   float a = 0.45*sin(t*6.0 + press.x*20.0)*(1.0 - drop) + 0.2;
-  vec2 d = vec2((uv.x - xc)*aspect, uv.y - yc);
-  vec2 q = vec2(d.x*cos(a) - d.y*sin(a), d.x*sin(a) + d.y*cos(a));
   float b = clamp((t - 0.35)/0.85, 0.0, 1.0);
-  float hw = 0.05*(1.0 - 0.3*b), hh = 0.066*(1.0 - 0.15*b);
-  float inside = smoothstep(0.0015, -0.0015, max(abs(q.x) - hw, abs(q.y) - hh))*on;
-  float up = (q.y/hh)*0.5 + 0.5 + 0.25*(noise2(q.x*80.0 + t, q.y*80.0) - 0.5);
-  float line = b*1.3 - 0.05;
-  float left = smoothstep(line - 0.015, line + 0.015, up);
-  float lit = b > 0.0 ? 1.0 : 0.0;
-  float row = (q.y + hh)/(hh*2.0)*15.0, ln = floor(row);
-  float band = smoothstep(0.22, 0.13, abs(fract(row) - 0.5));
-  float words = smoothstep(0.32, 0.4, noise2(q.x*150.0 + ln*17.3, ln*3.1));
-  float glyphs = 0.55 + 0.45*noise2(q.x*900.0, q.y*700.0);
-  float margin = smoothstep(hw*0.84, hw*0.78, abs(q.x))*smoothstep(-hh*0.86, -hh*0.8, q.y)*smoothstep(hh*0.8, hh*0.74, q.y);
-  float edge = max(smoothstep(hw*0.9, hw, abs(q.x)), smoothstep(hh*0.92, hh, abs(q.y)))*0.55;
-  return vec4(inside*left, inside*exp(-pow((up - line)/0.045, 2.0))*lit, inside*left*smoothstep(line + 0.2, line, up)*lit, inside*max(band*words*glyphs*margin, edge));
+  vec4 out4 = sheet(uv, aspect, xc, yc, a, b, t, 0.0, 0.0, 1.0, floor(press.x*977.0))*on;
+  sh = max(sh, shade(uv, aspect, xc, yc, a, b, 1.0)*on);
+  float knock = clamp(mind - 1.0, 0.0, 1.0);
+  for (int i = 0; i < 4; i++){
+    float fi = float(i);
+    vec4 st = fly[i];
+    float fon = (st.y > -0.5 ? 1.0 : 0.0)*smoothstep(0.02, 0.09, st.y)*smoothstep(0.92, 0.78, st.y)*0.8;
+    float fx = st.x + 0.03*sin(time*(0.55 + 0.13*fi) + fi*2.1);
+    float fa = 0.3*sin(time*(0.45 + 0.1*fi) + fi*1.7) + st.w*2.4*sin(time*2.6 + fi);
+    float fk = 0.55 + 0.08*fi;
+    out4 = max(out4, sheet(uv, aspect, fx, st.y, fa, st.w, time + fi, st.z, 0.7 + 1.2*knock, fk, fi*13.0 + floor(st.x*977.0))*fon);
+    sh = max(sh, shade(uv, aspect, fx, st.y, fa, st.w, fk)*fon);
+  }
+  return out4;
 }
 float reading(vec2 pt, float x0, float y0, float u, float value){
   vec2 p = vec2((pt.x - x0)/u, (pt.y - y0)/u);
@@ -357,7 +403,9 @@ void main(){
   float lum = dot(tm, vec3(0.2126,0.7152,0.0722));
   float cover = clamp(lum*2.4, 0.0, 0.97)*light;
   col = col*(1.0 - cover) + tm;
-  vec4 pg = pageAt(uv, aspect);
+  float shadowA;
+  vec4 pg = pageAt(uv, aspect, shadowA);
+  col = mix(col, col*vec3(0.55, 0.45, 0.36), shadowA*light*(1.0 - pg.x)); // the pages' soft shadow
   vec3 leaf = mix(mix(vec3(0.93, 0.9, 0.82), vec3(0.17, 0.15, 0.13), pg.w*0.85), vec3(0.16, 0.09, 0.05), pg.z);
   col = mix(col, leaf, pg.x*0.97) + vec3(1.0, 0.52, 0.16)*(pg.y*1.1);
   col = mix(col, vec3(0.08,0.05,0.03), charBand*0.85);
@@ -527,12 +575,42 @@ const partA = tex(128, 64, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST), partB = t
 const partHDR = tex(W, H, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR)
 let part = [partA, partB]
 let flow = [flowA, flowB], soot = [sootA, sootB]
+// Claude at work (hooks/fire-shader.ts flight): a scripted turn every 50 s (think=0
+// turns it off): thinking 0-22 s with tool calls at 6, 9 and 12 s, writing to 28 s
+const FLY = new Float32Array(16); for (let i = 0; i < 4; i++) FLY[i * 4 + 1] = -1
+const WORK = { on: Q.get('think') !== '0', mind: 0, since: 0 }
+function workStep(t, dt) {
+  const h = Math.min(dt, 0.1) || 0.033
+  let goal = 0
+  if (WORK.on) {
+    const c = ((t % 50) + 50) % 50
+    goal = c < 22 ? 1 : c < 28 ? 0.55 : 0
+    for (const k of [6, 9, 12]) if (c >= k && c < k + 0.3) goal = 2
+  }
+  WORK.mind += (goal - WORK.mind) * (1 - Math.exp(-h / 0.08)) // the app eases values
+  const thinking = WORK.mind > 0.8, knock = Math.min(Math.max(WORK.mind - 1, 0), 1)
+  WORK.since = thinking ? WORK.since + h : 0
+  for (let i = 0; i < 4; i++) {
+    let x = FLY[i * 4], y = FLY[i * 4 + 1], lit = FLY[i * 4 + 2], burn = FLY[i * 4 + 3]
+    if (y < -0.5) {
+      if (thinking && WORK.since > 0.8 + i * 5) { x = 0.14 + 0.72 * Math.random(); y = 0.03; lit = 0; burn = 0 }
+    } else if (!thinking || burn > 0) {
+      y -= h * (0.1 + 0.3 * burn); burn = Math.min(burn + h / 1.8, 1)
+      if (burn > 0.999 || y < 0.01) { y = -1; burn = 0 }
+    } else {
+      y += h * (0.03 + 0.008 * i) * (1 + 3 * knock); lit = Math.min(lit + h / (9 + 2 * i), 1)
+      if (y > 0.92) y = -1
+    }
+    FLY.set([x, y, lit, burn], i * 4)
+  }
+}
 function set(pr, s) {
   gl.useProgram(pr)
   const u = (n) => gl.getUniformLocation(pr, n)
   gl.uniform2f(u('size'), W, H); gl.uniform1f(u('time'), s.time); gl.uniform1f(u('dt'), s.dt); gl.uniform1f(u('first'), s.first)
   for (const k in U) gl.uniform1f(u(k), U[k])
   gl.uniform4fv(u('ptr'), s.ptr); gl.uniform4fv(u('pinfo'), s.pinfo); gl.uniform4fv(u('press'), s.press || [0, 0, 0, 0])
+  gl.uniform4fv(u('fly'), FLY); gl.uniform1f(u('mind'), WORK.mind)
   gl.uniform1i(u('flowT'), 0); gl.uniform1i(u('sootT'), 1); gl.uniform1i(u('bloomT'), 2); gl.uniform1i(u('partT'), 3); gl.uniform1i(u('partHDR'), 4); gl.uniform1i(u('combT'), 5)
   return u
 }
@@ -546,6 +624,7 @@ function bind() {
 }
 const clickQ = Q.has('click') ? Q.get('click').split(',').map(Number) : null
 function step(s, drawPicture) {
+  workStep(s.time, s.dt)
   // flow: 18 runs, ping-pong
   for (let k = 0; k < 2 + JACOBI; k++) {
     const u = set(P.flow, s); gl.uniform1f(u('turn'), k); bind()

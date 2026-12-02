@@ -10,6 +10,7 @@ $live = @'
 //        flame=0 pyre | 1 salamander | 2 phoenix | 3 gas | 4 chemical (+5 muted)
 //        k=120 context in thousands of tokens (the °F reading), fill= its share of the threshold
 //        mode=dark (default) | light | auto (follows the system); gauge=0 hides the gauge; clean=1 hides the caption
+//        think=0 stops Claude at work (pages rising in a scripted turn every 50 s)
 if (Q.has('engine')) U.tech = num('engine', 4)
 const mq = matchMedia('(prefers-color-scheme: light)')
 const baseFlags = U.flags & ~(16 | 64) & ~(Q.get('gauge') === '0' ? 4 : 0)
