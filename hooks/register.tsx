@@ -282,7 +282,7 @@ export const register: Register = (on, options) => {
   let problems: string[] = []
   let base: ThemeSetArgs = {}
   let look: ThemeSetArgs = {}
-  let tuning = { flame: 30, height: 0.85, speed: 1, shine: 4, flags: 0 }
+  let tuning = { flame: 30, scale: 5, shine: 4, flags: 0 }
   // The position of a choice in its table (the shader decodes positions)
   const slot = (table: Record<string, number>, k: unknown, fallback: number): number => {
     const i = typeof k === 'string' ? Object.keys(table).indexOf(k) : -1
@@ -303,8 +303,8 @@ export const register: Register = (on, options) => {
       // Flame palette, intensity and engine share one value: palette + 5 x muted +
       // 10 x engine (the app keeps 10 bits of each value's range)
       flame: pick(FLAMES, opt('flames'), 0) + 5 * pick(INTENSITY, opt('intensity'), 0) + 10 * pick(ENGINE, opt('engine'), 3),
-      height: pick(HEIGHT, opt('height'), 0.85),
-      speed: pick(PACE, opt('pace'), 1),
+      // height and pace share one value: height + 4 x pace, by position
+      scale: slot(HEIGHT, opt('height'), 1) + 4 * slot(PACE, opt('pace'), 1),
       // glow and brightness share one value: glow + 3 x brightness, by position
       shine: slot(GLOW, opt('glow'), 1) + 3 * slot(BRIGHTNESS, opt('brightness'), 1),
       // Switches in one value: +1 embers, +2 pointer, +4 context gauge, +32 heat
@@ -342,6 +342,8 @@ export const register: Register = (on, options) => {
   let toolAt = 0
   let phaseForce: number | undefined
   let demo = 0
+  // 1 while /desktop-fourfiveone drop shows its test page
+  let dropOn = 0
   // Each returns whether the backdrop must be redrawn
   const toPhase = (p: number): boolean => {
     const moved = p !== phase
@@ -533,6 +535,14 @@ export const register: Register = (on, options) => {
     } else if (key === 'cold') {
       coldForce = value === 'on' ? 1 : value === 'off' ? 0 : undefined
       text = `Cold cache: ${value === 'on' || value === 'off' ? value : 'auto'}.`
+    } else if (key === 'drop') {
+      // A page dropped at the window's middle, without the pointer
+      dropOn = 1
+      $.clock.after(1500, () => {
+        dropOn = 0
+        $.ui.invalidate('ui.render')
+      })
+      text = 'A page falls from the middle of the window.'
     } else if (key === 'think') {
       // Preview of the flying pages, this session only: hold a phase, or knock once
       if (value === 'demo') {
@@ -579,7 +589,7 @@ export const register: Register = (on, options) => {
       tune = { ...tune, [key]: value }
       text = `${key}: ${value}.`
     } else {
-      return { text: `Unknown: ${key} ${value}. ${key in CHOICES ? `Values: ${CHOICES[key]?.join(', ')}.` : `Settings: ${Object.keys(CHOICES).join(', ')}, cold, fill, think, reset.`}` }
+      return { text: `Unknown: ${key} ${value}. ${key in CHOICES ? `Values: ${CHOICES[key]?.join(', ')}.` : `Settings: ${Object.keys(CHOICES).join(', ')}, cold, fill, think, drop, reset.`}` }
     }
     rebuild()
     try {
@@ -604,7 +614,7 @@ export const register: Register = (on, options) => {
     // The shader draws the whole scene; the still picture shows alone under Reduce
     // Motion, on an app without shaders, or when the shader is refused.
     return (
-      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8, mind: on_('thinking') || phaseForce !== undefined ? (knocking ? 2 : [0, 1, 0.55][phaseForce ?? phase] ?? 0) : 0 }}>
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8, drop: dropOn, mind: on_('thinking') || phaseForce !== undefined ? (knocking ? 2 : [0, 1, 0.55][phaseForce ?? phase] ?? 0) : 0 }}>
         <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
       </Shader>
     )

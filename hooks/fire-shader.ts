@@ -21,8 +21,8 @@ const v = values({
   fill: [0, 1.2],    // context vs relaunch threshold (1 = 451 °F)
   // The app rounds each value to 10 bits of its range: packed values stay small
   flame: [0, 39],    // palette (0 pyre, 1 salamander, 2 phoenix, 3 gas, 4 chemical) + 5 x muted + 10 x engine
-  height: [0.3, 1.8],
-  speed: [0.4, 1.6],
+  scale: [0, 11],    // height (0 low, 1 medium, 2 high, 3 towering) + 4 x pace (0 slow, 1 normal, 2 fast)
+  drop: [0, 1],      // 1 while /desktop-fourfiveone drop shows a page dropped at the window's middle
   shine: [0, 8],     // glow (0 soft, 1 normal, 2 strong) + 3 x brightness (0 dim, 1 normal, 2 bright)
   // Claude at work: 0 idle, 1 thinking or calling tools, 0.55 writing, 2 for a
   // moment at each tool call. The app eases values, so this one stays alone and
@@ -37,6 +37,11 @@ const SIMH = 0.62    // the share of the window's height it covers, from the bot
 const JACOBI = 16
 
 const flag = (k: number) => mod(floor(floor(v.flags + 0.5) / k), 2)
+const heightK = () => {
+  const i = mod(floor(v.scale + 0.5), 4)
+  return i < 0.5 ? 0.55 : i < 1.5 ? 0.85 : i < 2.5 ? 1.15 : 1.5
+}
+const speedK = () => 0.7 + 0.3 * floor(floor(v.scale + 0.5) / 4)
 const glowK = () => 0.6 + 0.4 * mod(floor(v.shine + 0.5), 3)
 const exposureK = () => {
   const b = floor(floor(v.shine + 0.5) / 3)
@@ -158,7 +163,7 @@ const flow: Buffer = buffer({ size: [NX, NY], float: 32, filter: 'nearest', repe
   const U = vec4(flow.at(vec2(c + vec2(0, 1))))
   let out = me
   if (turn < 0.5) {
-    const sp = v.speed
+    const sp = speedK()
     const h = dt > 0 ? min(dt, 0.05) * sp : 0.033 * sp
     const cold = flag(8)
     // advection: semi-Lagrangian, back along the velocity
@@ -210,7 +215,7 @@ const flow: Buffer = buffer({ size: [NX, NY], float: 32, filter: 'nearest', repe
     heat = max(heat, f * bed)
     vel = vec2(vel.x, mix(vel.y, 26 + 30 * f, bed * 0.35))
     // cooling sets the height; cold cache cools faster (a fire banked to embers)
-    const cool = (1 / max(v.height, 0.3)) * mix(1, 2.6, cold) * (0.6 + 0.8 * noise3(c.x * 0.11, c.y * 0.11 - time * 0.7, time * 0.5))
+    const cool = (1 / max(heightK(), 0.3)) * mix(1, 2.6, cold) * (0.6 + 0.8 * noise3(c.x * 0.11, c.y * 0.11 - time * 0.7, time * 0.5))
     heat = max(heat * exp(-0.85 * cool * h) - 0.1 * cool * h, 0)
     heat = heat * smoothstep(NY - 1, NY - 10, c.y)
     vel = vec2(vel * exp(-mix(1.6, 0.4, min(heat * 3, 1)) * h))
@@ -234,7 +239,7 @@ const flow: Buffer = buffer({ size: [NX, NY], float: 32, filter: 'nearest', repe
 const soot: Buffer = buffer({ size: [NX, NY], float: 16, filter: 'nearest' }, p => {
   const c = vec2(p.cell)
   const me = vec4(flow.at(c))
-  const h = dt > 0 ? min(dt, 0.05) * v.speed : 0.033
+  const h = dt > 0 ? min(dt, 0.05) * speedK() : 0.033
   const q = vec2(clamp(vec2(c - vec2(me.x, me.y) * h), vec2(0, 0), vec2(NX - 1.001, NY - 1.001)))
   const i = vec2(floor(q))
   const f = vec2(q - i)
@@ -253,7 +258,7 @@ function heatAt(uv: V2, aspect: number, tt: number, lay: number): number {
   const n1 = fbm3(q.x * 7.5 + lay * 5.3, q.y * 2.2 - tt * 1.4, tt * 0.4)
   const n2 = fbm3(q.x * 11 + lay * 7 + n1 * 1.5, q.y * 7.5 - tt * 3.4, tt * 0.9)
   const env = fuel(uv.x * NX, tt)
-  const H = 0.236 * pow(v.height / 0.85, 1.8) * (0.12 + 2.6 * pow(n1, 2.2)) * (0.35 + 0.8 * env) * mix(1, 0.45, flag(8))
+  const H = 0.236 * pow(heightK() / 0.85, 1.8) * (0.12 + 2.6 * pow(n1, 2.2)) * (0.35 + 0.8 * env) * mix(1, 0.45, flag(8))
   const body = clamp(1 - uv.y / max(H, 0.001), 0, 1)
   const lick = smoothstep(0.55, 0.8, n2) * smoothstep(H * 1.9, H * 0.9, uv.y) * smoothstep(H * 0.5, H, uv.y) * 0.45
   return (pow(body, 1.5) * (0.35 + 1 * n2) + lick) * 0.82 * mix(1, 0.45, flag(8)) + fw.w * 0.4 * n2 * n2 * smoothstep(0.3, 0.8, fw.w)
@@ -267,19 +272,19 @@ const useA = () => (eng() < 0.5 || eng() > 2.5 ? 1 : 0)
 const useB = () => (eng() > 0.5 && eng() < 1.5 ? 1 : eng() > 2.5 ? 0.5 : 0)
 const useD = () => (eng() > 1.5 && eng() < 2.5 ? 1 : 0)
 function plife(idx: number, gen: number): number {
-  return (0.7 + 0.9 * h3(idx, gen, 3)) * mix(0.75, 1.9, clamp((v.height - 0.55) / 0.95, 0, 1)) * mix(1, 0.45, flag(8))
+  return (0.7 + 0.9 * h3(idx, gen, 3)) * mix(0.75, 1.9, clamp((heightK() - 0.55) / 0.95, 0, 1)) * mix(1, 0.45, flag(8))
 }
 const parts: Buffer = buffer({ size: [PW, PH], float: 32, filter: 'nearest' }, p => {
   const id = vec2(p.cell)
   const pr = vec4(parts.at(id))
   const idx = id.y * PW + id.x
-  const h = dt > 0 ? min(dt, 0.05) * v.speed * mix(1, 0.7, muted()) : 0.033
+  const h = dt > 0 ? min(dt, 0.05) * speedK() * mix(1, 0.7, muted()) : 0.033
   const life = plife(idx, pr.w)
   const age = pr.z + h
   // reborn along the fuel line, or left waiting a frame
   const gen = pr.w + 1
   const x = h3(idx, gen, 1)
-  const f = fuel(x * NX, time * v.speed * 0.35)
+  const f = fuel(x * NX, time * speedK() * 0.35)
   const ok = step(h3(idx, gen, 2), clamp(0.25 + f * 0.4, 0, 1) * mix(1, 0.35, flag(8)))
   const born = vec4(x, 0.004 + 0.012 * h3(idx, gen, 5), ok > 0.5 ? 0 : 1000, gen)
   // carried by the flow, rising, swirled more as it ages
@@ -287,7 +292,7 @@ const parts: Buffer = buffer({ size: [PW, PH], float: 32, filter: 'nearest' }, p
   const aspect = size.x / max(size.y, 1)
   const a = age / max(life, 0.01)
   let vel = vec2(vec2(clamp(fw.x, -30, 30) / NX, (clamp(fw.y, -10, 70) * SIMH) / NY) * 0.5)
-  vel = vec2(vel + vec2(0, 1) * ((0.13 + 0.09 * h3(idx, pr.w, 7)) * (1 - 0.45 * a) * mix(0.8, 1.6, clamp((v.height - 0.55) / 0.95, 0, 1))))
+  vel = vec2(vel + vec2(0, 1) * ((0.13 + 0.09 * h3(idx, pr.w, 7)) * (1 - 0.45 * a) * mix(0.8, 1.6, clamp((heightK() - 0.55) / 0.95, 0, 1))))
   const nx = pr.x * aspect * 7
   const ny = pr.y * 5 - time * 1.2
   const nz = time * 0.5
@@ -332,7 +337,7 @@ const sprites = shapes(
 // with absorption, at a quarter of the sharpness
 const volume = buffer({ scale: 0.28, float: 16, filter: 'linear' }, p => {
   const aspect = size.x / max(size.y, 1)
-  const tt = time * v.speed * mix(1, 0.7, muted())
+  const tt = time * speedK() * mix(1, 0.7, muted())
   const ro = vec3(0.5 * aspect, 0.22, -2.2)
   const rd = vec3(normalize(vec3((p.uv.x - 0.5) * aspect, p.uv.y - 0.22, 2.2)))
   const env = fuel(p.uv.x * NX, tt)
@@ -344,7 +349,7 @@ const volume = buffer({ scale: 0.28, float: 16, filter: 'linear' }, p => {
     const inside = q.y >= 0 && q.x >= 0 && q.x <= aspect ? 1 : 0
     const n1 = fbm3(q.x * 7.5, q.y * 2.2 - tt * 1.4, q.z * 0.6 + tt * 0.4)
     const n2 = noise3(q.x * 11 + n1 * 1.5, q.y * 7.5 - tt * 3.4, q.z * 1.2 + tt * 0.9)
-    const H = 0.236 * pow(v.height / 0.85, 1.8) * (0.12 + 2.6 * pow(n1, 2.2)) * (0.35 + 0.8 * env) * mix(1, 0.45, flag(8))
+    const H = 0.236 * pow(heightK() / 0.85, 1.8) * (0.12 + 2.6 * pow(n1, 2.2)) * (0.35 + 0.8 * env) * mix(1, 0.45, flag(8))
     const body = clamp(1 - q.y / max(H, 0.001), 0, 1)
     const T = max(pow(body, 1.5) * (0.35 + n2) * (1 - 2 * z * z), 0) * inside
     acc = vec3(acc + flameColor(T, q.x / aspect) * (trans * pow(T, 2.4) * 2.6 * power() * 0.32))
@@ -357,8 +362,9 @@ const volume = buffer({ scale: 0.28, float: 16, filter: 'linear' }, p => {
 // Claude at work: four pages that rise in the hot air while Claude thinks, their
 // lines of print catching light one by one, and fall back to burn when it writes
 // or stops. Texels 0 to 3 hold a page each (x, y, lines lit 0 to 1, burnt 0 to
-// 1; y below 0 when it waits in the fire); texel 4 the seconds of thinking.
-const flight: Buffer = buffer({ size: [5, 1], float: 32, filter: 'nearest' }, p => {
+// 1; y below 0 when it waits in the fire); texel 4 the seconds of thinking;
+// texel 5 the age of the test page.
+const flight: Buffer = buffer({ size: [6, 1], float: 32, filter: 'nearest' }, p => {
   const i = floor(p.cell.x)
   const me = vec4(flight.at(vec2(i, 0)))
   const h = dt > 0 ? min(dt, 0.1) : 0.033
@@ -394,12 +400,14 @@ const flight: Buffer = buffer({ size: [5, 1], float: 32, filter: 'nearest' }, p 
       y = -1
     }
   }
-  return first ? vec4(0.5, -1, 0, 0) : i > 3.5 ? vec4(since, 0, 0, 0) : vec4(x, y, lit, burn)
+  // texel 5: seconds since /desktop-fourfiveone drop asked for a test page
+  const dropAge = v.drop > 0.5 ? me.x + h : 0
+  return first ? vec4(0.5, -1, 0, 0) : i > 4.5 ? vec4(dropAge, 0, 0, 0) : i > 3.5 ? vec4(since, 0, 0, 0) : vec4(x, y, lit, burn)
 })
 
 const bloom = buffer({ scale: 0.25, filter: 'mipmap' }, p => {
   const su = vec2(p.uv.x, p.uv.y / SIMH)
-  const hh = heatAt(vec2(p.uv), size.x / max(size.y, 1), time * v.speed * mix(1, 0.7, muted()), 0)
+  const hh = heatAt(vec2(p.uv), size.x / max(size.y, 1), time * speedK() * mix(1, 0.7, muted()), 0)
   const eA = vec3(flameColor(hh, p.uv.x) * (pow(hh, 2.4) * 2 * power()))
   const e = vec3(eA * useA() + wisps.sample(p.uv).rgb * useB() + volume.sample(p.uv).rgb)
   return vec4(e, 1)
@@ -534,19 +542,25 @@ function shade(uv: V2, aspect: number, xc: number, yc: number, a: number, b: num
 
 // The pages dropped by a press: each falls from where it was pressed, swaying, onto
 // the fire in half a second, then burns from its lower edge up.
+function fallen(uv: V2, aspect: number, sh: Box<number>, wx: number, wy: number, t: number, on: number): V4 {
+  const drop = smoothstep(0, 0.5, t)
+  const yc = mix(wy, 0.06, drop * drop)
+  const xc = wx + 0.015 * sin(t * 7)
+  const a = 0.45 * sin(t * 6 + wx * 20) * (1 - drop) + 0.2
+  const b = clamp((t - 0.35) / 0.85, 0, 1)
+  sh.v = max(sh.v, shade(uv, aspect, xc, yc, a, b, 1) * on)
+  return vec4(vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 0, floor(wx * 977))) * on)
+}
 function pages(uv: V2, aspect: number, sh: Box<number>): V4 {
   let out = vec4(0)
   for (const ptr of pointers) {
     const t = ptr.age
     const on = (ptr.down > 0.5 ? 1 : 0) * (t < 1.3 ? 1 : 0) * flag(2)
-    const drop = smoothstep(0, 0.5, t)
-    const yc = mix(ptr.where.y, 0.06, drop * drop)
-    const xc = ptr.where.x + 0.015 * sin(t * 7)
-    const a = 0.45 * sin(t * 6 + ptr.where.x * 20) * (1 - drop) + 0.2
-    const b = clamp((t - 0.35) / 0.85, 0, 1)
-    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 0, floor(ptr.where.x * 977))) * on))
-    sh.v = max(sh.v, shade(uv, aspect, xc, yc, a, b, 1) * on)
+    out = vec4(max(out, vec4(fallen(uv, aspect, sh, ptr.where.x, ptr.where.y, t, on))))
   }
+  // the test page of /desktop-fourfiveone drop, from the window's middle
+  const td = vec4(flight.at(vec2(5, 0))).x
+  out = vec4(max(out, vec4(fallen(uv, aspect, sh, 0.5, 0.6, td, td > 0 && td < 1.3 ? 1 : 0))))
   return out
 }
 
@@ -569,10 +583,10 @@ function flyers(uv: V2, aspect: number, sh: Box<number>): V4 {
 const fire = picture(px => {
   const uv = vec2(px.uv)
   const aspect = size.x / max(size.y, 1)
-  const sp = v.speed * mix(1, 0.7, muted())
+  const sp = speedK() * mix(1, 0.7, muted())
   const tt = time * sp
   const cold = flag(8)
-  const hgt = v.height
+  const hgt = heightK()
   // Light mode: forced (+16), or read off the still picture under the shader,
   // whose ground turns white when the app shows light (scene.ts); +64 forces dark
   const light = clamp(max(flag(16), step(0.5, scene.sample(vec2(0.004, 0.004)).r)) - flag(64), 0, 1)
