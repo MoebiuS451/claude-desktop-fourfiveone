@@ -580,7 +580,8 @@ let flow = [flowA, flowB], soot = [sootA, sootB]
 const FLY = new Float32Array(16); for (let i = 0; i < 4; i++) FLY[i * 4 + 1] = -1
 const WORK = { on: Q.get('think') !== '0', mind: 0, since: 0, spawns: 0 }
 // where each new page rises: deterministic, so separate renders of one moment agree
-const spot = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v) }
+const SPOTS = Q.has('spots') ? Q.get('spots').split(',').map(Number) : null // spots=0.1,0.9: where pages rise (renders)
+const spot = (n) => { if (SPOTS) return (SPOTS[(n - 1) % SPOTS.length] - 0.14) / 0.72; const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v) }
 function workStep(t, dt) {
   const h = Math.min(dt, 0.1) || 0.033
   let goal = 0
