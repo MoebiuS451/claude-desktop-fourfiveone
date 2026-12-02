@@ -507,7 +507,7 @@ function pages(uv: V2, aspect: number): V4 {
     const xc = ptr.where.x + 0.015 * sin(t * 7)
     const a = 0.45 * sin(t * 6 + ptr.where.x * 20) * (1 - drop) + 0.2
     const b = clamp((t - 0.35) / 0.85, 0, 1)
-    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 1)) * on))
+    out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 0)) * on))
   }
   return out
 }
