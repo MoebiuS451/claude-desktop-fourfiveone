@@ -269,6 +269,7 @@ export const register: Register = (on, options) => {
     embers: ['on', 'off'],
     haze: ['on', 'off'],
     pointer: ['on', 'off'],
+    halo: ['on', 'off'],
   }
   let tune: Record<string, string> = {}
   // Preview only, never stored: force the cold cache, or a context fill (0 to 1.2)
@@ -327,8 +328,49 @@ export const register: Register = (on, options) => {
     return moved
   }
 
-  on('turn.step', async function* ($, e, next) {
+  // Claude at work: the phase of the main loop's turn (0 idle, 1 thinking or
+  // calling tools, 2 writing text) and a bit flipped at each tool call, at most
+  // one knock every 350 ms (no flashing). Only a state is sent; the shader times
+  // the rise and the fall.
+  let phase = 0
+  let toolBit = 0
+  let toolAt = 0
+  let phaseForce: number | undefined
+  // Each returns whether the backdrop must be redrawn
+  const toPhase = (p: number): boolean => {
+    const moved = p !== phase
+    phase = p
+    return moved
+  }
+  const knockAt = (now: number): boolean => {
+    if (now - toolAt < 350) {
+      return false
+    }
+    toolAt = now
+    toolBit = 1 - toolBit
+    return true
+  }
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined && on_('halo')) {
+      if (toPhase(1)) {
+        $.ui.invalidate('ui.render')
+      }
+    }
+    return next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
+      if (toPhase(0)) {
+        $.ui.invalidate('ui.render')
+      }
+    }
+    return next(e)
+  })
+
+  on('turn.step', async function* ($, e, next) {
+    const main = e.agentId === undefined
+    if (main) {
       lastAt = await $.clock.now()
       if (flip(0)) {
         $.ui.invalidate('ui.render')
@@ -339,7 +381,30 @@ export const register: Register = (on, options) => {
         $.ui.log(String(error), { to: 'debug' })
       }
     }
-    return yield* next(e)
+    const stream = next(e)
+    for (;;) {
+      const s = await stream.next()
+      if (s.done) {
+        return s.value
+      }
+      if (main && on_('halo')) {
+        const kind = s.value.kind
+        if (kind === 'thinking') {
+          if (toPhase(1)) {
+            $.ui.invalidate('ui.render')
+          }
+        } else if (kind === 'text') {
+          if (toPhase(2)) {
+            $.ui.invalidate('ui.render')
+          }
+        } else if (kind === 'tool') {
+          if (toPhase(1) || knockAt(await $.clock.now())) {
+            $.ui.invalidate('ui.render')
+          }
+        }
+      }
+      yield s.value
+    }
   })
 
   // A resumed or forked thread: the app says how long since its last reply.
@@ -440,7 +505,7 @@ export const register: Register = (on, options) => {
     const show = () =>
       Object.entries(CHOICES)
         .map(([k, vs]) => `${k}: ${opt(k) === true ? 'on' : opt(k) === false ? 'off' : String(opt(k) ?? '(default)')}  [${vs.join(', ')}]`)
-        .concat([`cold: ${coldForce === undefined ? 'auto' : coldForce ? 'on' : 'off'}  [auto, on, off]`, `fill: ${fillForce ?? 'auto'}  [auto, 0 to 1.2; 1 = the relaunch threshold]`])
+        .concat([`cold: ${coldForce === undefined ? 'auto' : coldForce ? 'on' : 'off'}  [auto, on, off]`, `fill: ${fillForce ?? 'auto'}  [auto, 0 to 1.2; 1 = the relaunch threshold]`, `think: ${phaseForce === undefined ? 'auto' : ['off', 'on', 'answer'][phaseForce]}  [auto, on, tool, answer, off]`])
         .join('\n')
     let text: string
     if (key === '') {
@@ -449,10 +514,20 @@ export const register: Register = (on, options) => {
       tune = {}
       coldForce = undefined
       fillForce = undefined
+      phaseForce = undefined
       text = 'Back to the plugin settings.'
     } else if (key === 'cold') {
       coldForce = value === 'on' ? 1 : value === 'off' ? 0 : undefined
       text = `Cold cache: ${value === 'on' || value === 'off' ? value : 'auto'}.`
+    } else if (key === 'think') {
+      // Preview of the halo, this session only: hold a phase, or knock once
+      if (value === 'tool') {
+        phaseForce = 1
+        knockAt(await $.clock.now())
+      } else {
+        phaseForce = value === 'on' ? 1 : value === 'answer' ? 2 : value === 'off' ? 0 : undefined
+      }
+      text = `Halo: ${phaseForce === undefined ? 'live' : ['off', 'thinking', 'answering'][phaseForce]}${value === 'tool' ? ', a tool call' : ''}.`
     } else if (key === 'fill') {
       const n = Number(value)
       fillForce = value === 'auto' || value === '' || !Number.isFinite(n) ? undefined : Math.min(Math.max(n, 0), 1.2)
@@ -461,7 +536,7 @@ export const register: Register = (on, options) => {
       tune = { ...tune, [key]: value }
       text = `${key}: ${value}.`
     } else {
-      return { text: `Unknown: ${key} ${value}. ${key in CHOICES ? `Values: ${CHOICES[key]?.join(', ')}.` : `Settings: ${Object.keys(CHOICES).join(', ')}, cold, fill, reset.`}` }
+      return { text: `Unknown: ${key} ${value}. ${key in CHOICES ? `Values: ${CHOICES[key]?.join(', ')}.` : `Settings: ${Object.keys(CHOICES).join(', ')}, cold, fill, think, reset.`}` }
     }
     rebuild()
     try {
@@ -482,7 +557,7 @@ export const register: Register = (on, options) => {
     // The shader draws the whole scene; the still picture shows alone under Reduce
     // Motion, on an app without shaders, or when the shader is refused.
     return (
-      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8 }}>
+      <Shader module="./fire-shader.ts" values={{ ...tuning, fill: fillForce ?? fill, kilo: fillForce === undefined ? kilo : Math.min(Math.round((fillForce * at) / 1000), 999), flags: tuning.flags + (coldForce ?? cold) * 8 + (on_('halo') || phaseForce !== undefined ? (phaseForce ?? phase) * 128 + toolBit * 512 : 0) }}>
         <Svg source={FIRE_STILL} alt="Flames along the bottom of the window, over a blue-black night or a page whose lower edge is scorched" />
       </Shader>
     )

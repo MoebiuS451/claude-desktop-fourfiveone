@@ -11,13 +11,14 @@
 // halo behind the fire, a burn front along the bottom edge and a reading in
 // degrees Fahrenheit, 451 being the thread's relaunch threshold.
 import {
-  normalize, abs, buffer, cos, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
+  normalize, abs, buffer, composer, cos, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
   shader, shapes, sin, size, smoothstep, sqrt, step, table, time, turn, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
 
 const v = values({
-  flags: [0, 127],   // +1 embers, +2 pointer, +4 context gauge, +8 cold cache, +16 light forced, +32 heat haze, +64 dark forced
+  flags: [0, 1023],  // +1 embers, +2 pointer, +4 context gauge, +8 cold cache, +16 light forced, +32 heat haze, +64 dark forced,
+                     // +128 thinking, +256 answering, +512 flips at each tool call (the shader times the rise and fall)
   fill: [0, 1.2],    // context vs relaunch threshold (1 = 451 °F)
   // The app rounds each value to 10 bits of its range: packed values stay small
   flame: [0, 39],    // palette (0 pyre, 1 salamander, 2 phoenix, 3 gas, 4 chemical) + 5 x muted + 10 x engine
@@ -33,7 +34,7 @@ const NY = 112       //   and up
 const SIMH = 0.62    // the share of the window's height it covers, from the bottom
 const JACOBI = 16
 
-const flag = (k: number) => mod(floor(v.flags / k), 2)
+const flag = (k: number) => mod(floor(floor(v.flags + 0.5) / k), 2)
 // engine: 0 tongues (A), 1 particles (B), 2 volume (D), 3 tongues + particles
 const look = () => floor(v.flame + 0.5)
 const code = () => mod(look(), 10)
@@ -346,6 +347,24 @@ const volume = buffer({ scale: 0.28, float: 16, filter: 'linear' }, p => {
 })
 
 // Glow: the flame's light at a quarter of the sharpness, mipmapped (bloom)
+// Claude at work, one texel: x the halo's glow, y the seconds since the turn began,
+// z the tool bit last seen, w the knock of the last tool call. The mod sends only
+// the phase; the rise (about 1.5 s), the slower fall and the knocks are timed here.
+const mind: Buffer = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p => {
+  const me = vec4(mind.at(vec2(0, 0)))
+  const h = dt > 0 ? min(dt, 0.1) : 0.033
+  const thinking = flag(128)
+  const busy = max(thinking, flag(256))
+  const tb = flag(512)
+  const since = busy > 0.5 ? me.y + h : 0
+  // brighter the longer it works, full after about 30 s; answering burns lower
+  const goal = busy * (0.4 + 0.6 * smoothstep(0, 30, since)) * mix(0.55, 1, thinking)
+  const glow = me.x + (goal - me.x) * (1 - exp(-h / (goal > me.x ? 0.5 : 2.2)))
+  // a knock at each tool call: sharp attack, gone in about a second
+  const knock = abs(tb - me.z) > 0.5 ? 1 : me.w * exp(-h / 0.35)
+  return first ? vec4(0, 0, tb, 0) : vec4(glow, since, tb, knock)
+})
+
 const bloom = buffer({ scale: 0.25, filter: 'mipmap' }, p => {
   const su = vec2(p.uv.x, p.uv.y / SIMH)
   const hh = heatAt(vec2(p.uv), size.x / max(size.y, 1), time * v.speed * mix(1, 0.7, muted()), 0)
@@ -514,6 +533,27 @@ const fire = picture(px => {
   const flames = vec3((eB + eM) * useA() + wisps.sample(uv).rgb * useB() + volume.sample(huv).rgb)
   let em = vec3((flames + eR) + glow * v.glow + sparks)
 
+  // Claude at work: a warm light around the prompt box and up the sides of the
+  // conversation, rising while Claude thinks, lower while it answers, a short
+  // knock on the box's edge at each tool call. Steady, never breathing.
+  const st = vec4(mind.at(vec2(0, 0)))
+  const cp = vec4(composer)
+  const boxL = cp.x * size.x
+  const boxR = cp.z * size.x
+  const boxB = cp.y * size.y
+  const boxT = cp.w * size.y
+  const hasBox = step(40, boxR - boxL)
+  const boxC = vec2((boxL + boxR) * 0.5, (boxB + boxT) * 0.5)
+  const boxH = vec2((boxR - boxL) * 0.5, (boxT - boxB) * 0.5)
+  const qb = vec2(abs(vec2(px.point - boxC)) - boxH + vec2(14, 14))
+  const dBox = length(max(qb, vec2(0, 0))) + min(max(qb.x, qb.y), 0) - 14
+  const aura = exp(-max(dBox, 0) / 34) * smoothstep(-6, 2, dBox)
+  const edgeLine = exp(-abs(dBox) / 5)
+  const aside = max(boxL - px.point.x, px.point.x - boxR)
+  const flank = exp(-abs(aside) / 70) * mix(0.3, 1, step(0, aside)) * exp(-max(px.point.y - boxT, 0) / (0.45 * size.y))
+  const mindA = hasBox * (st.x * (aura * 0.55 + flank * 0.3) + st.w * edgeLine * 0.5)
+  em = vec3(em + blackbody(1300 + 900 * st.x + 700 * st.w) * (mindA * 0.4))
+
   // Context gauge, II: the burn front along the bottom edge, at fill across;
   // past the threshold the whole edge is alight
   const bandH = 3.5 / max(size.y, 1)
@@ -555,4 +595,4 @@ const fire = picture(px => {
   return vec4(vec3(clamp(col, 0, 1) + dith), 1)
 })
 
-export default shader({ fps: 30, passes: [flow, soot, parts, wisps, sprites, volume, bloom, fire] })
+export default shader({ fps: 30, passes: [flow, soot, parts, wisps, sprites, volume, mind, bloom, fire] })
