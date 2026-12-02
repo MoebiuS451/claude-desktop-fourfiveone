@@ -11,10 +11,10 @@
 // halo behind the fire, a burn front along the bottom edge and a reading in
 // degrees Fahrenheit, 451 being the thread's relaunch threshold.
 import {
-  normalize, abs, buffer, cos, fwidth, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
+  normalize, abs, box, buffer, cos, fwidth, picture, clamp, dot, dt, exp, first, floor, fract, int, length, max, min, mix, mod, pointers, pow, scene,
   shader, shapes, sin, size, smoothstep, sqrt, step, table, time, turn, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
-import type { Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
+import type { Box, Buffer, int as Int, vec2 as V2, vec3 as V3, vec4 as V4 } from 'claude-code/shader'
 
 const v = values({
   flags: [0, 127],   // +1 embers, +2 pointer, +4 context gauge, +8 cold cache, +16 light forced, +32 heat haze, +64 dark forced
@@ -480,31 +480,38 @@ function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: num
   const burning = b > 0 ? 1 : 0
   const rim = inside * exp(-pow((up - line) / 0.045, 2)) * burning
   const char = inside * left * smoothstep(line + 0.2, line, up) * burning
-  // 24 lines of print inside the margins: a stroke about one pixel thick, kept
-  // smooth however the page turns; words of uneven length with real spaces,
-  // short last lines of paragraphs and indented first lines
+  // 24 lines of print inside the margins, set like a book: a grid of letter
+  // cells filled to both margins (justified), single spaces between words of
+  // one to a dozen letters, a small white between letters, an ascender now and
+  // then; short last lines of paragraphs and indented first lines. The stroke is
+  // about one pixel thick, kept smooth however the page turns.
   const NL = 24
   const row = ((q.y + hh) / (hh * 2)) * NL
   const ln = floor(row)
   const fw = max(fwidth(row), 0.0001)
   const half = clamp(0.55 * fw, 0.16, 0.3)
-  const band = smoothstep(half + 0.5 * fw, half - 0.5 * fw, abs(fract(row) - 0.5))
   const u = (q.x + hw * 0.8) / (hw * 1.6)
   const fu = max(fwidth(u), 0.0001)
-  const wc = u * 10
-  const cell = floor(wc)
-  const f = fract(wc)
-  const wlen = 0.5 + 0.42 * h3(cell + seed, ln, 31)
-  const fwc = fu * 10
-  const word = smoothstep(0, fwc, f) * smoothstep(wlen + 0.5 * fwc, wlen - 0.5 * fwc, f)
+  const LC = 29
+  const lc = u * LC
+  const cell = floor(lc)
+  const lf = fract(lc)
+  const fl = fu * LC
+  const blank = h3(cell + seed, ln, 31) < 0.2 && h3(cell - 1 + seed, ln, 31) >= 0.2 ? 1 : 0
+  const letter = smoothstep(0, fl, lf) * smoothstep(0.82 + 0.5 * fl, 0.82 - 0.5 * fl, lf) * (1 - blank)
+  // an ascender reaches above the line on about one letter in five
+  const tall = h3(cell + seed, ln, 34) < 0.22 ? 0.7 * fw : 0
+  const off = fract(row) - 0.5
+  const reach = off > 0 ? half + tall : half
+  const band = smoothstep(reach + 0.5 * fw, reach - 0.5 * fw, abs(off))
   const ends = h3(ln, seed, 32) < 0.17 ? 1 : 0
   const after = h3(ln + 1, seed, 32) < 0.17 ? 1 : 0
   const stop = ends > 0.5 ? 0.25 + 0.5 * h3(ln, seed, 33) : 1.02
   const start = after > 0.5 ? 0.07 : -0.02
   const span = smoothstep(start, start + fu, u) * smoothstep(stop, stop - fu, u)
-  const glyphs = 0.6 + 0.4 * noise2(u * 70 + seed, ln * 7.3)
+  const glyphs = 0.55 + 0.45 * h3(cell + seed, ln, 35)
   const margin = smoothstep(hw * 0.84, hw * 0.78, abs(q.x)) * smoothstep(-hh * 0.86, -hh * 0.8, q.y) * smoothstep(hh * 0.8, hh * 0.74, q.y)
-  const ink = band * word * span * margin
+  const ink = band * letter * span * margin
   // reading order: the top line first, each fading in over its own share
   const rank = NL - 1 - ln
   const shown = smoothstep(rank, rank + 1, lit * NL)
@@ -513,9 +520,21 @@ function sheet(uv: V2, aspect: number, xc: number, yc: number, a: number, b: num
   return vec4(inside * left, rim + inside * left * ink * shown * glow, char, inside * max(ink * glyphs, edge))
 }
 
+// The soft shadow a page casts on the paper (light mode): its rectangle, offset
+// down and right, blurred, shrinking as the page burns away.
+function shade(uv: V2, aspect: number, xc: number, yc: number, a: number, b: number, k: number): number {
+  const d = vec2((uv.x - xc) * aspect - 0.002, uv.y - yc + 0.004)
+  const q = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
+  const hw = 0.05 * k
+  const hh = 0.066 * k
+  const e = vec2(abs(q) - vec2(hw, hh))
+  const sd = length(max(e, vec2(0, 0))) + min(max(e.x, e.y), 0)
+  return (1 - smoothstep(-0.006, 0.006, sd)) * 0.38 * (1 - b)
+}
+
 // The pages dropped by a press: each falls from where it was pressed, swaying, onto
 // the fire in half a second, then burns from its lower edge up.
-function pages(uv: V2, aspect: number): V4 {
+function pages(uv: V2, aspect: number, sh: Box<number>): V4 {
   let out = vec4(0)
   for (const ptr of pointers) {
     const t = ptr.age
@@ -526,13 +545,14 @@ function pages(uv: V2, aspect: number): V4 {
     const a = 0.45 * sin(t * 6 + ptr.where.x * 20) * (1 - drop) + 0.2
     const b = clamp((t - 0.35) / 0.85, 0, 1)
     out = vec4(max(out, vec4(sheet(uv, aspect, xc, yc, a, b, t, 0, 0, 1, 0, floor(ptr.where.x * 977))) * on))
+    sh.v = max(sh.v, shade(uv, aspect, xc, yc, a, b, 1) * on)
   }
   return out
 }
 
 // The pages Claude's work lifts: smaller, swaying on the hot air, see-through
 // near the fire and near the top; tumbling as they fall and burn.
-function flyers(uv: V2, aspect: number): V4 {
+function flyers(uv: V2, aspect: number, sh: Box<number>): V4 {
   let out = vec4(0)
   const knock = clamp(v.mind - 1, 0, 1)
   for (const i of [0, 1, 2, 3]) {
@@ -541,6 +561,7 @@ function flyers(uv: V2, aspect: number): V4 {
     const xc = st.x + 0.03 * sin(time * (0.55 + 0.13 * i) + i * 2.1)
     const a = 0.3 * sin(time * (0.45 + 0.1 * i) + i * 1.7) + st.w * 2.4 * sin(time * 2.6 + i)
     out = vec4(max(out, vec4(sheet(uv, aspect, xc, st.y, a, st.w, time + i, st.z, 0.7 + 1.2 * knock, 0.55 + 0.08 * i, 0, i * 13 + floor(st.x * 977))) * on))
+    sh.v = max(sh.v, shade(uv, aspect, xc, st.y, a, st.w, 0.55 + 0.08 * i) * on)
   }
   return out
 }
@@ -601,7 +622,8 @@ const fire = picture(px => {
   const rim = exp(-pow((uv.y - edgeY) / 0.0032, 2)) * smoothstep(0.35, 0.75, noise3(uv.x * aspect * 18, tt * 0.6, 1)) * (0.5 + 0.5 * noise3(uv.x * aspect * 70, tt * 3, 2)) * mix(1, 0.55, cold) * mix(0.15, 1, light)
   const eR = vec3(flameColor(0.75, uv.x) * (rim * 1.4 * power()))
   const sparks = vec3(embers(uv, aspect, tt, hgt) * (flag(1) * mix(1, 0.6, cold)))
-  const pg = vec4(max(vec4(pages(uv, aspect)), vec4(flyers(uv, aspect))))
+  const cast = box(0)
+  const pg = vec4(max(vec4(pages(uv, aspect, cast)), vec4(flyers(uv, aspect, cast))))
   const flames = vec3((eB + eM) * useA() + wisps.sample(uv).rgb * useB() + volume.sample(huv).rgb)
   let em = vec3((flames + eR) + glow * glowK() + sparks)
 
@@ -629,6 +651,8 @@ const fire = picture(px => {
   const cover = clamp(lum * 2.4, 0, 0.97) * light
   col = vec3(col * (1 - cover) + tm)
   // the dropped page: cream paper, charring above the burn line, a glowing rim
+  // the pages' soft shadow on the paper, under them
+  col = vec3(mix(col, col * vec3(0.55, 0.45, 0.36), cast.v * light * (1 - pg.x)))
   const paperInk = vec3(mix(vec3(0.93, 0.9, 0.82), vec3(0.17, 0.15, 0.13), pg.w * 0.85))
   const leaf = vec3(mix(paperInk, vec3(0.16, 0.09, 0.05), pg.z))
   col = vec3(mix(col, leaf, pg.x * 0.97) + vec3(1, 0.52, 0.16) * (pg.y * 1.1))
